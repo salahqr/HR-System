@@ -36,6 +36,30 @@ class AuthController extends Controller
             ->cookie('token', $token, $minutes, '/', null, app()->isProduction(), true, false, 'lax');
     }
 
+    public function firstLoginPassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (!$user || !$user->must_change_password) {
+            return response()->json([
+                'message' => 'This account does not require a first-login password change.',
+            ], 409);
+        }
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user->forceFill([
+            'password' => $validated['password'],
+            'must_change_password' => false,
+        ])->save();
+
+        return response()
+            ->json(['message' => 'Your password has been updated. Please sign in again.'])
+            ->withoutCookie('token');
+    }
+
     public function refresh(): JsonResponse
     {
         try {
@@ -121,7 +145,8 @@ class AuthController extends Controller
     }
 
     $user->update([
-        'password' => Hash::make($request->password)
+        'password' => Hash::make($request->password),
+        'must_change_password' => false,
     ]);
 
     Cache::forget('password_reset_' . $user->id);
@@ -145,4 +170,33 @@ class AuthController extends Controller
             'expires_in' => $this->guard()->factory()->getTTL() * 60,
         ]);
     }
+
+
+
+   
+public function me(): JsonResponse
+{
+    /** @var User|null $user */
+    $user = $this->guard()->user();
+
+    if (!$user) {
+        return response()->json([
+            'message' => 'Unauthenticated'
+        ], 401);
+    }
+
+    return response()->json([
+        'user' => [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->role,
+            'department_id' => $user->department_id,
+            'is_supervisor' => (bool) $user->is_supervisor,
+            'is_head_of_department' => $user->headedDepartments()->exists(),
+            'headed_department_ids' => $user->headedDepartments()->pluck('id')->all(),
+            'must_change_password' => (bool) $user->must_change_password,
+        ]
+    ]);
+}
 }

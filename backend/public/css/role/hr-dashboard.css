@@ -1,0 +1,105 @@
+.role-dashboard[data-hr-dashboard] { gap: 20px; }
+.role-dashboard[data-hr-dashboard] > .role-page-heading { padding: 8px 2px 3px; }
+.role-dashboard[data-hr-dashboard] .role-page-heading h1 { letter-spacing: -.055em; }
+.role-dashboard[data-hr-dashboard] .eyebrow { display: block; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.role-dashboard[data-hr-dashboard] .role-heading-mark { border-radius: 21px 21px 21px 6px; background: var(--landing-teal-wash); color: var(--accent); }
+.hr-profile-panel { display: flex; align-items: center; gap: 15px; padding: 17px 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--landing-card); box-shadow: var(--shadow); }
+.hr-profile-symbol { width: 42px; height: 42px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 13px; background: var(--sidebar); color: var(--sidebar-text); font-size: 15px; font-weight: 800; }
+.hr-profile-copy { min-width: 0; }
+.hr-profile-copy h2 { margin: 2px 0 0; font-size: 15px; line-height: 1.3; }
+.hr-profile-copy p { margin: 3px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.hr-access-label { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.hr-access-label span { width: 7px; height: 7px; border-radius: 50%; background: var(--present); }
+.role-dashboard[data-hr-dashboard] .role-data-panel,
+.hr-leave-panel,
+.hr-compact-panel { border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.role-dashboard[data-hr-dashboard] .role-panel-heading { padding: 18px 20px; }
+.role-dashboard[data-hr-dashboard] .role-panel-heading h2 { margin-top: 2px; font-size: 16px; letter-spacing: -.025em; }
+.role-dashboard[data-hr-dashboard] .role-panel-heading p { max-width: 580px; font-size: 13px; line-height: 1.55; }
+.role-dashboard[data-hr-dashboard] .role-live-label { align-self: center; padding: 7px 10px; border-radius: 999px; background: var(--present-bg); color: var(--present); font-weight: 700; }
+.role-dashboard[data-hr-dashboard] .role-data-panel .loading-state { min-height: 150px; display: grid; place-items: center; }
+.role-dashboard[data-hr-dashboard] .pagination { border-top: 1px solid var(--border); }
+.role-dashboard[data-hr-dashboard] .data-table { min-width: 650px; }
+.role-dashboard[data-hr-dashboard] .data-table tbody tr { transition: opacity .16s ease, transform .16s ease; }
+.role-dashboard[data-hr-dashboard] .data-table tbody tr:hover { background: var(--surface); }
+.hr-filter-label { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.hr-filter-label .control { min-width: 145px; }
+.hr-leave-list, .hr-person-list, .hr-department-list, .hr-project-list { display: grid; gap: 10px; padding: 14px 18px; }
+.hr-leave-card { padding: 15px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.hr-leave-card-top, .hr-leave-dates, .hr-person-top, .hr-person-identity, .hr-department-top, .hr-project-card, .hr-department-top > div { display: flex; align-items: center; }
+.hr-leave-card-top, .hr-department-top, .hr-project-card { justify-content: space-between; gap: 12px; }
+.hr-requester-initials { width: 36px; height: 36px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 12px; background: var(--info-bg); color: var(--primary); font-size: 12px; font-weight: 800; }
+.hr-person-identity, .hr-requester-initials { gap: 10px; }
+.hr-person-identity > div, .hr-requester-info { min-width: 0; }
+.hr-person-identity strong, .hr-person-identity small, .hr-requester-info strong, .hr-requester-info small, .hr-leave-dates span, .hr-leave-dates strong, .hr-department-top strong, .hr-department-top small, .hr-project-card strong, .hr-project-card small { display: block; }
+.hr-person-identity strong, .hr-requester-info strong, .hr-department-top strong, .hr-project-card strong { font-size: 14px; }
+.hr-person-identity small, .hr-requester-info small, .hr-department-top small, .hr-project-card small { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.hr-requester-initials + div { margin-left: 10px; }
+.hr-leave-dates { gap: 28px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.hr-leave-dates span { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.hr-leave-dates strong { margin-top: 4px; font-size: 13px; font-weight: 650; }
+.hr-leave-note, .hr-decision-comment { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.hr-decision-comment { padding: 9px 11px; border-radius: var(--radius); background: var(--surface); }
+.hr-leave-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.hr-rejection-form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 8px; width: 100%; }
+.hr-rejection-form label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.hr-rejection-form .control { min-height: 40px; resize: vertical; }
+.button-danger { min-height: 40px; padding: 0 13px; border: 1px solid var(--absent); border-radius: var(--radius); background: var(--absent-bg); color: var(--absent); font-size: 13px; font-weight: 700; cursor: pointer; }
+.hr-operations-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.hr-compact-panel { overflow: hidden; min-width: 0; }
+.hr-section-mark { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 10px; background: var(--info-bg); color: var(--primary); font-size: 11px; font-weight: 800; }
+.hr-department-card, .hr-person-card, .hr-project-card { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.hr-person-top { justify-content: space-between; gap: 10px; }
+.hr-department-top > div { display: block; }
+.hr-department-count { flex: 0 0 auto; color: var(--muted); font-size: 12px; }
+.hr-head-control { display: grid; gap: 7px; margin: 13px 0 9px; color: var(--muted); font-size: 12px; font-weight: 700; }
+.hr-department-card > .button { min-height: 40px; padding-inline: 13px; font-size: 12px; }
+.hr-department-readonly { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.hr-project-card { display: flex; }
+.hr-project-card > div { min-width: 0; }
+.hr-project-card .status { flex: 0 0 auto; }
+.hr-focus-note { margin: 14px 18px 18px; padding: 14px; border-left: 3px solid var(--accent); border-radius: 0 var(--radius) var(--radius) 0; background: var(--landing-teal-wash); }
+.hr-focus-note strong { font-size: 13px; }
+.hr-focus-note p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.hr-retry { margin-top: 8px; }
+.hr-panel-link { display: inline-flex; margin: 0 18px 16px; color: var(--primary); font-size: 13px; font-weight: 700; }
+.hr-panel-link:hover { color: var(--primary-hover); text-decoration: underline; text-underline-offset: 3px; }
+.hr-discipline-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px 18px 4px; }
+.hr-discipline-summary > div { display: grid; gap: 3px; padding: 12px; border-radius: var(--radius); background: var(--surface); }
+.hr-discipline-summary strong { color: var(--text); font-size: 22px; line-height: 1.15; }
+.hr-discipline-summary span { color: var(--muted); font-size: 12px; }
+.hr-record-list { display: grid; gap: 8px; padding: 10px 18px 16px; }
+.hr-record-item { display: grid; gap: 4px; padding: 11px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.hr-record-item > div { display: flex; justify-content: space-between; gap: 10px; }
+.hr-record-item strong { font-size: 13px; }
+.hr-record-item small { color: var(--muted); font-size: 12px; }
+.hr-record-reason { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.hr-record-list .empty-state { padding: 16px 10px; }
+.hr-project-card { min-height: 66px; text-decoration: none; color: inherit; transition: transform .16s ease, border-color .16s ease, background .16s ease; }
+.hr-project-card:hover { transform: translateY(-1px); border-color: var(--accent); background: var(--landing-card); }
+.hr-department-card .control { min-height: 42px; font-size: 13px; }
+.hr-head-scope-note { margin: 12px 18px 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.hr-head-retry { min-height: 30px !important; margin-left: 6px; padding: 0 9px !important; font-size: 12px !important; }
+.hr-person-list .empty-state, .hr-department-list .empty-state { padding: 18px 10px; }
+.role-dashboard[data-hr-dashboard] .empty-state, .role-dashboard[data-hr-dashboard] .notice { margin: 14px 18px; }
+.role-dashboard[data-hr-dashboard] .role-security-note { padding: 2px 3px; line-height: 1.6; }
+.role-dashboard[data-hr-dashboard] [id] { scroll-margin-top: 18px; }
+@media (max-width: 760px) {
+  .hr-operations-grid { grid-template-columns: 1fr; }
+  .hr-rejection-form { grid-template-columns: 1fr 1fr; }
+  .hr-rejection-form label { grid-column: 1 / -1; }
+}
+@media (max-width: 580px) {
+  .role-dashboard[data-hr-dashboard] .role-panel-heading { align-items: flex-start; flex-direction: column; }
+  .hr-profile-panel { align-items: flex-start; flex-wrap: wrap; padding: 15px; }
+  .hr-access-label { width: 100%; margin: 0 0 0 56px; }
+  .hr-filter-label { width: 100%; justify-content: space-between; }
+  .hr-filter-label .control { flex: 1; }
+  .hr-leave-list, .hr-person-list, .hr-department-list, .hr-project-list, .hr-record-list { padding-inline: 12px; }
+  .hr-leave-dates { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .hr-rejection-form { grid-template-columns: 1fr; }
+  .hr-rejection-form label { grid-column: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .role-dashboard[data-hr-dashboard] .data-table tbody tr { transition: none; }
+}

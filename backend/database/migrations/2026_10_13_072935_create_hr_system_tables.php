@@ -104,22 +104,35 @@ return new class extends Migration
         // strikes must exist before warnings (warnings.strike_id)
         Schema::create('strikes', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users');
-            $table->decimal('amount', 10, 2);
+            $table->foreignUuid('user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignUuid('issued_by')->nullable()->constrained('users')->nullOnDelete(); // null = auto-generated
+            $table->string('reason');
+            $table->decimal('penalty_amount', 10, 2)->nullable();   // only if it's a money deduction
+            $table->boolean('is_automatic')->default(false);
+
             $table->timestamp('revoked_at')->nullable();
+            $table->foreignUuid('revoked_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('revoked_reason')->nullable();
+
             $table->timestamps();
+
+            $table->index(['user_id', 'revoked_at']);
         });
 
         Schema::create('warnings', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users');
-            $table->string('reason');
+            $table->foreignUuid('user_id')->constrained('users')->cascadeOnDelete();
             $table->foreignUuid('issued_by')->constrained('users');
-            $table->foreignUuid('strike_id')->nullable()->constrained('strikes');
+            $table->string('reason');
+            $table->foreignUuid('strike_id')->nullable()->constrained('strikes')->nullOnDelete();
+
             $table->timestamp('revoked_at')->nullable();
+            $table->foreignUuid('revoked_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('revoked_reason')->nullable();
+
             $table->timestamps();
+
+            $table->index(['user_id', 'strike_id', 'revoked_at']);
         });
 
         Schema::create('projects', function (Blueprint $table) {

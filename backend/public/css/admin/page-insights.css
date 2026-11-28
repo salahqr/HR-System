@@ -1,0 +1,191 @@
+.page-insights {
+  margin: 0 0 20px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--landing-card);
+}
+.page-insights[hidden] { display: none; }
+
+.page-insights-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 2px 13px;
+}
+
+.page-insights-heading h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.page-insights-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.page-insight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.page-insight {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  align-content: start;
+  align-items: baseline;
+  column-gap: 10px;
+  row-gap: 2px;
+  min-height: 86px;
+  padding: 13px 15px 12px;
+  border-right: 1px solid var(--border);
+  transition: background-color .16s ease;
+}
+
+.page-insight:last-child {
+  border-right: 0;
+}
+
+.page-insight:hover {
+  background: var(--landing-card);
+}
+
+.page-insight-label {
+  color: var(--muted);
+  grid-column: 1 / -1;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+
+.page-insight-value {
+  grid-column: 1;
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+.page-insight-detail {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.page-insight-primary .page-insight-value { color: var(--primary); }
+.page-insight-blue .page-insight-value { color: var(--info); }
+.page-insight-teal .page-insight-value { color: var(--present); }
+.page-insight-gold .page-insight-value { color: var(--late); }
+.page-insight-red .page-insight-value { color: var(--absent); }
+.page-insight-muted .page-insight-value { color: var(--text); }
+
+.page-insights-loading,
+.page-insights-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 60px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .page-insights { padding: 12px; }
+  .page-insights-heading { display: block; margin-bottom: 10px; }
+  .page-insights-heading p { margin-top: 3px; }
+  .page-insight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page-insight { min-height: 80px; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  .page-insight:nth-child(2n) { border-right: 0; }
+  .page-insight:nth-last-child(-n + 2) { border-bottom: 0; }
+  .page-insight-grid-five .page-insight:nth-child(4) { border-bottom: 1px solid var(--border); }
+  .page-insight-value { font-size: 21px; }
+  .page-insights-loading,
+  .page-insights-error { align-items: flex-start; flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-insight { transition: none; }
+}
+
+/* Live figures should read like useful ledger totals, not promotional tiles. */
+.page-insights {
+  margin-bottom: 16px;
+  padding: 12px 14px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.page-insights-heading { margin: 0 1px 10px; }
+.page-insights-heading h2 { font-size: 14px; }
+.page-insight-grid {
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--bg);
+}
+.page-insight {
+  min-height: 74px;
+  padding: 11px 13px 10px;
+  row-gap: 3px;
+}
+.page-insight:hover { background: var(--surface); }
+.page-insight-label { font-size: 11px; letter-spacing: .045em; }
+.page-insight-value {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -.025em;
+}
+.page-insight-detail { font-size: 12px; }
+.page-insight-primary .page-insight-value,
+.page-insight-blue .page-insight-value,
+.page-insight-teal .page-insight-value,
+.page-insight-gold .page-insight-value,
+.page-insight-red .page-insight-value { color: var(--text); }
+.page-insights-loading,
+.page-insights-error {
+  min-height: 48px;
+  border-style: solid;
+  background: var(--bg);
+  font-size: 11px;
+}
+@media (max-width: 600px) {
+  .page-insights { padding: 11px; }
+  .page-insight { min-height: 70px; padding: 10px; }
+  .page-insight-value { font-size: 20px; }
+}
+
+/* KPI rows remain compact, but labels and context are legible at a glance. */
+.page-insights { padding: 15px 17px 17px; }
+.page-insights-heading { margin-bottom: 12px; }
+.page-insights-heading h2 { font-size: 16px; }
+.page-insights-heading p { font-size: 13px; line-height: 1.5; }
+.page-insight-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr)); }
+.page-insight { min-height: 86px; padding: 13px 15px; row-gap: 4px; }
+.page-insight-label { font-size: 12px; line-height: 1.35; letter-spacing: .035em; }
+.page-insight-value { font-size: 25px; line-height: 1.2; }
+.page-insight-detail { font-size: 13px; line-height: 1.45; }
+.page-insights-loading,
+.page-insights-error { min-height: 56px; padding: 14px 16px; font-size: 13px; line-height: 1.5; }
+@media (max-width: 600px) {
+  .page-insights { padding: 13px; }
+  .page-insights-heading h2 { font-size: 15px; }
+  .page-insights-heading p { font-size: 13px; }
+  .page-insight { min-height: 82px; padding: 12px; }
+  .page-insight-label { font-size: 11px; }
+  .page-insight-value { font-size: 22px; }
+  .page-insight-detail { font-size: 12px; }
+}

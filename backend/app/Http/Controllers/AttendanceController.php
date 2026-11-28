@@ -48,11 +48,11 @@ class AttendanceController extends Controller
         if ($current->role === 'hr' && !$current->is_supervisor) {
             return $query->where(function ($q) use ($current) {
                 $q->where('attendance.user_id', $current->id)
-                    ->orWhereHas('user', fn($u) => $u->where('role', 'employee'));
+                    ->orWhereHas('user', fn ($u) => $u->where('role', 'employee'));
             });
         }
 
-        return $query; 
+        return $query;
     }
 
     private function statusForCheckIn(Department $department, Carbon $when): string
@@ -66,6 +66,9 @@ class AttendanceController extends Controller
         return $when->greaterThan($limit) ? 'late' : 'present';
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Lists                                                               */
+    /* ------------------------------------------------------------------ */
 
     public function getAttendance(Request $request): JsonResponse
     {
@@ -79,19 +82,20 @@ class AttendanceController extends Controller
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $query = Attendance::query()->with('user:id,name,department_id');
+        // The department name is loaded too, so the Attendance page can show it without extra calls.
+        $query = Attendance::query()->with(['user:id,name,department_id', 'user.department:id,name']);
 
         $this->applyScope($query, $request->user());
 
         $attendances = $query
-            ->when($validated['userId'] ?? null, fn($q, $id) => $q->where('attendance.user_id', $id))
-            ->when($validated['name'] ?? null, fn($q, $name) =>
-                $q->whereHas('user', fn($u) => $u->where('name', 'LIKE', "%{$name}%"))
+            ->when($validated['userId'] ?? null, fn ($q, $id) => $q->where('attendance.user_id', $id))
+            ->when($validated['name'] ?? null, fn ($q, $name) =>
+                $q->whereHas('user', fn ($u) => $u->where('name', 'LIKE', "%{$name}%"))
             )
-            ->when($validated['date'] ?? null, fn($q, $date) => $q->whereDate('attendance.date', $date))
-            ->when($validated['from'] ?? null, fn($q, $from) => $q->whereDate('attendance.date', '>=', $from))
-            ->when($validated['to'] ?? null, fn($q, $to) => $q->whereDate('attendance.date', '<=', $to))
-            ->when($validated['status'] ?? null, fn($q, $status) => $q->where('attendance.status', $status))
+            ->when($validated['date'] ?? null, fn ($q, $date) => $q->whereDate('attendance.date', $date))
+            ->when($validated['from'] ?? null, fn ($q, $from) => $q->whereDate('attendance.date', '>=', $from))
+            ->when($validated['to'] ?? null, fn ($q, $to) => $q->whereDate('attendance.date', '<=', $to))
+            ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('attendance.status', $status))
             ->orderByDesc('attendance.date')
             ->paginate($validated['per_page'] ?? 10)
             ->withQueryString();
@@ -122,17 +126,23 @@ class AttendanceController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
-        $minutes = (clone $base)
+        $timeRows = (clone $base)
             ->whereNotNull('come_in')
             ->whereNotNull('get_out')
-            ->selectRaw('COALESCE(SUM(TIMESTAMPDIFF(MINUTE, come_in, get_out)), 0) as span, COALESCE(SUM(break_minutes), 0) as breaks')
-            ->first();
+            ->get(['come_in', 'get_out', 'break_minutes']);
+
+        // Calculate duration in PHP so this endpoint works on both SQLite
+        // development databases and MySQL production databases.
+        $span = (int) $timeRows->sum(
+            fn (Attendance $row) => max(0, $row->come_in->diffInMinutes($row->get_out))
+        );
+        $breaks = (int) $timeRows->sum('break_minutes');
 
         return response()->json([
             'summary' => [
                 'days' => $counts,
-                'break_minutes' => (int) $minutes->breaks,
-                'worked_minutes' => max(0, (int) $minutes->span - (int) $minutes->breaks),
+                'break_minutes' => $breaks,
+                'worked_minutes' => max(0, $span - $breaks),
             ],
             'attendance' => $base->orderByDesc('date')
                 ->paginate($validated['per_page'] ?? 10)
@@ -156,6 +166,9 @@ class AttendanceController extends Controller
         return response()->json(['date' => $today, 'attendance' => $row]);
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Face recognition                                                    */
+    /* ------------------------------------------------------------------ */
 
     public function enrollFace(Request $request, User $user): JsonResponse
     {
@@ -167,6 +180,11 @@ class AttendanceController extends Controller
 
         if ($user->archived_at !== null) {
             return response()->json(['message' => 'An archived user cannot be enrolled.'], 422);
+        }
+
+        // Without these two settings the request below would crash with a 500.
+        if (!config('services.face.url') || !config('services.face.secret')) {
+            return response()->json(['message' => 'The face recognition service is not configured.'], 503);
         }
 
         try {
@@ -186,7 +204,6 @@ class AttendanceController extends Controller
         return response()->json(['message' => 'Enrollment started.'], 202);
     }
 
-
     public function recognize(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -203,28 +220,23 @@ class AttendanceController extends Controller
         $now = Carbon::now('UTC');
         $local = $now->copy()->setTimezone($department->timezone);
 
-        $workingDays = array_map('strtolower', $department->working_days ?? []);
+        $workingDays = array_map('strtolower', (array) ($department->working_days ?? []));
 
-        if (!in_array(strtolower($local->englishDayOfWeek), $workingDays, true)) {
+        if (!in_array(strtolower($local->format('D')), $workingDays, true)) {
             return response()->json(['result' => 'ignored', 'reason' => 'not a working day']);
         }
 
         $result = DB::transaction(function () use ($user, $department, $now, $local) {
 
-            // Lock the row so two quick scans cannot both change it.
-            $attendance = Attendance::where('user_id', $user->id)
-                ->whereDate('date', $local->toDateString())
-                ->lockForUpdate()
-                ->first();
+            // Create the row if the scheduled job missed this user. firstOrCreate plus the
+            // unique index (user_id, date) means two scans at once cannot make two rows.
+            $row = Attendance::firstOrCreate(
+                ['user_id' => $user->id, 'date' => $local->toDateString()],
+                ['status' => 'absent']
+            );
 
-            if (!$attendance) {
-                // The scheduled job missed this user: create the row now.
-                $attendance = Attendance::create([
-                    'user_id' => $user->id,
-                    'date' => $local->toDateString(),
-                    'status' => 'absent',
-                ]);
-            }
+            // Then lock the row so two quick scans cannot both change it.
+            $attendance = Attendance::whereKey($row->getKey())->lockForUpdate()->first();
 
             if ($attendance->status === 'on_leave') {
                 return 'ignored: user is on leave';
@@ -249,7 +261,8 @@ class AttendanceController extends Controller
 
             } else {
                 // Was out, seen again: the gap is a break.
-                $attendance->break_minutes += (int) $attendance->get_out->diffInMinutes($now);
+                $attendance->break_minutes = (int) $attendance->break_minutes
+                    + (int) abs($attendance->get_out->diffInMinutes($now));
                 $attendance->get_out = null;
                 $action = 'back_from_break';
             }
@@ -267,6 +280,9 @@ class AttendanceController extends Controller
         ]);
     }
 
+    /* ------------------------------------------------------------------ */
+    /* Manual edit                                                         */
+    /* ------------------------------------------------------------------ */
 
     public function updateManual(Request $request, Attendance $attendance): JsonResponse
     {
@@ -299,7 +315,7 @@ class AttendanceController extends Controller
         $rowDate = $attendance->date->toDateString();
 
         // Times are sent in the department's local time (or with an offset) and saved in UTC.
-        $parse = fn($value) => $value ? Carbon::parse($value, $tz)->utc() : null;
+        $parse = fn ($value) => $value ? Carbon::parse($value, $tz)->utc() : null;
 
         $comeIn = array_key_exists('come_in', $validated) ? $parse($validated['come_in']) : $attendance->come_in;
         $getOut = array_key_exists('get_out', $validated) ? $parse($validated['get_out']) : $attendance->get_out;
@@ -318,6 +334,15 @@ class AttendanceController extends Controller
             }
         }
 
+        // A present or late day must have a check-in time.
+        if (
+            array_key_exists('status', $validated)
+            && in_array($validated['status'], ['present', 'late'], true)
+            && !$comeIn
+        ) {
+            return response()->json(['message' => 'Present or late needs a check-in time.'], 422);
+        }
+
         $data = [
             'come_in' => $comeIn,
             'get_out' => $getOut,
@@ -332,9 +357,10 @@ class AttendanceController extends Controller
 
         if (array_key_exists('status', $validated)) {
             $data['status'] = $validated['status'];
-        } elseif (array_key_exists('come_in', $validated) && $comeIn) {
-            // Check-in time changed: work out late/present again.
-            $data['status'] = $this->statusForCheckIn($department, $comeIn);
+        } elseif (array_key_exists('come_in', $validated)) {
+            // Check-in time changed: work out the status again.
+            // If it was cleared, the day has no check-in, so it becomes absent.
+            $data['status'] = $comeIn ? $this->statusForCheckIn($department, $comeIn) : 'absent';
         }
 
         $attendance->update($data);
@@ -344,4 +370,31 @@ class AttendanceController extends Controller
             'attendance' => $attendance->fresh(),
         ]);
     }
+
+
+    public function resetFaceEnrollment(Request $request, string $userId)
+{
+    $actor = $request->user();
+
+    // Only Admin and HR can reset employee face enrollment.
+    abort_unless(
+        in_array($actor->role, ['admin', 'hr']),
+        403,
+        'You are not authorized to reset face enrollment.'
+    );
+
+    $user = User::findOrFail($userId);
+
+    $user->face_enrolled_at = null;
+    $user->save();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Face enrollment has been reset successfully.',
+        'data' => [
+            'user_id' => $user->id,
+            'face_enrolled_at' => $user->face_enrolled_at,
+        ],
+    ]);
+}
 }

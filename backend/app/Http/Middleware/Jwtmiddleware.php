@@ -15,17 +15,7 @@ class Jwtmiddleware
 public function handle(Request $request, Closure $next): Response
 {
 $token = $request->cookie('token');
-dump([
-    'all_cookies' => $request->cookies->all(),
-    'token_cookie' => $request->cookie('token'),
-    'has_token' => $request->hasCookie('token'),
-]);
 
-
-dump([
-    'cookie_header' => $request->server('HTTP_COOKIE'),
-    'cookies' => $request->cookies->all(),
-]);
 
 if (!$token) {
     $cookieHeader = $request->headers->get('Cookie', '');
@@ -50,6 +40,18 @@ if (!$token) {
 
     if (!$user || $user->archived_at !== null) {
         return response()->json(['error' => 'User not found'], 401);
+    }
+
+    if (
+        $user->must_change_password &&
+        !$request->is('api/auth/nme') &&
+        !$request->is('api/auth/first-login-password') &&
+        !$request->is('api/auth/logout')
+    ) {
+        return response()->json([
+            'message' => 'Change your password before using the workspace.',
+            'code' => 'PASSWORD_CHANGE_REQUIRED',
+        ], 403);
     }
 
     $request->attributes->set('auth_id', $user->id);

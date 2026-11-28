@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Department;
+use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -186,7 +187,29 @@ class UserController extends Controller
 
         $users = User::query();
 
-        if (!$this->applyVisibility($users, $currentUser, $access)) {
+        $projectDepartmentIds = collect();
+        if ($currentUser->role === 'employee') {
+            $projectDepartmentIds = $currentUser->headedDepartments()->pluck('departments.id');
+            $leadProjectDepartmentIds = Project::query()
+                ->where('lead_id', $currentUser->id)
+                ->whereNull('archived_at')
+                ->with('departments:id')
+                ->get()
+                ->flatMap(fn (Project $project) => $project->departments->pluck('id'));
+            $projectDepartmentIds = $projectDepartmentIds
+                ->merge($leadProjectDepartmentIds)
+                ->unique()
+                ->values();
+        }
+
+        $isScopedProjectManager = $currentUser->role === 'employee'
+            && $projectDepartmentIds->isNotEmpty();
+
+        if ($isScopedProjectManager) {
+            // Department heads and project leads can search only within the
+            // departments they lead/manage. They cannot edit user accounts.
+            $users->whereIn('users.department_id', $projectDepartmentIds);
+        } elseif (!$this->applyVisibility($users, $currentUser, $access)) {
             return response()->json([
                 'message' => 'Unauthorized.',
             ], 403);
@@ -296,9 +319,11 @@ class UserController extends Controller
             ], 422);
         }
 
-        if ($isHead && $validated['role'] !== 'hr') {
+        if ($isHead && Department::whereKey($validated['department_id'])
+            ->whereNull('archived_at')
+            ->doesntExist()) {
             return response()->json([
-                'message' => 'Only HR users can be department heads.',
+                'message' => 'An active department is required to assign a department head.',
             ], 422);
         }
 
@@ -346,6 +371,10 @@ class UserController extends Controller
         }
 
         $user = $query->where('users.id', $id)->firstOrFail();
+        $user->setAttribute(
+            'is_head_of_department',
+            $user->headedDepartments()->exists()
+        );
 
         return response()->json([
             'message' => 'User retrieved successfully',
@@ -467,9 +496,11 @@ class UserController extends Controller
             ], 422);
         }
 
-        if ($isHead === true && $finalRole !== 'hr') {
+        if ($isHead === true && Department::whereKey($departmentId)
+            ->whereNull('archived_at')
+            ->doesntExist()) {
             return response()->json([
-                'message' => 'Only HR users can be department heads.',
+                'message' => 'An active department is required to assign a department head.',
             ], 422);
         }
 
@@ -487,8 +518,6 @@ class UserController extends Controller
 
         DB::transaction(function () use ($data, $user, $isHead) {
 
-            $oldDepartmentId = $user->department_id;
-
             // Convert API is_active into database archived_at.
             if (array_key_exists('is_active', $data)) {
 
@@ -503,7 +532,9 @@ class UserController extends Controller
 
             if ($isHead !== null) {
 
-                // Always clear old head rows of this user first.
+                // A person may head another department without being assigned
+                // to it as a member. Explicitly changing the flag replaces all
+                // previous head assignments.
                 Department::where('head_id', $user->id)
                     ->update(['head_id' => null]);
 
@@ -514,12 +545,8 @@ class UserController extends Controller
 
             } else {
 
-                // Department changed, role changed, or archived: lose head position.
-                if (
-                    $oldDepartmentId !== $user->department_id ||
-                    $user->role !== 'hr' ||
-                    $user->archived_at !== null
-                ) {
+                // Archived accounts cannot retain department-head access.
+                if ($user->archived_at !== null) {
                     Department::where('head_id', $user->id)
                         ->update(['head_id' => null]);
                 }

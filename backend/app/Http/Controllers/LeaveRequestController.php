@@ -198,108 +198,26 @@ class LeaveRequestController extends Controller
 
         abort_if($this->remaining($user, $d['leave_type']) < $d['amount'],
             422, 'Not enough balance.');
-    }}
+    }
+    
+    // ---------- employee-specific leave history ----------
 
+public function employeeHistory(Request $request, string $userId)
+{
+    $actor = $request->user();
+    $owner = User::findOrFail($userId);
 
+    // Check whether the signed-in user can view this employee's records.
+    abort_unless($this->canView($actor, $owner), 403,
+        'You are not authorized to view this employee leave history.');
 
-
-
-    /*
-        need to make warnings and strikes :   
-            - Cannot approve your own request
-            - HR Supervisor can approve everyone
-            - Normal HR can approve employees only
-            - Admin can approve HR and employees
-
-            warnings => just noreml creat but when make warnings_per_strike it go to strike put have warnings_per_strike read from deparment
-                        and  make funcation revoked 
-            
-            strikes => just noreml creat by make one even if not have strike 
-                        and  make funcation revoked  
-
-
-        Schema::create('strikes', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users');
-            $table->decimal('amount', 10, 2);
-            $table->timestamp('revoked_at')->nullable();
-            $table->string('revoked_reason')->nullable();
-            $table->timestamps();
-        });
-        
-        Schema::create('warnings', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users');
-            $table->string('reason');
-            $table->foreignUuid('issued_by')->constrained('users');
-            $table->foreignUuid('strike_id')->nullable()->constrained('strikes');
-            $table->timestamp('revoked_at')->nullable();
-            $table->string('revoked_reason')->nullable();
-            $table->timestamps();
-        });
-    */
-
-
-
-
-
-
-    /*
-        RULES
-            -----
-            Approval (applies to any request table: leave, correction, etc.)
-            - Cannot approve your own request (requester_id != approver_id)
-            - Role levels: employee=1, hr=2, hr_supervisor=3, admin=4
-            - HR Supervisor: can approve everyone
-            - HR: employees only
-            - Admin: HR and employees
-            -> put this in a Policy, not in the controller
-
-            Warnings
-            - Created normally by HR+
-            - When a user's ACTIVE, UNLINKED warnings reach department.warnings_per_strike,
-                a strike is created automatically and those warnings are linked to it
-            - Can be revoked (who + why)
-
-            Strikes
-            - Created automatically from warnings OR manually (no warnings needed)
-            - Can be revoked (who + why)
-            - Revoking an auto strike: its warnings stay linked and stay "used"
-                (change this if you want them to become active again)
-
-
-
-        Schema::create('strikes', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignUuid('issued_by')->nullable()->constrained('users')->nullOnDelete(); // null = auto-generated
-            $table->string('reason');
-            $table->decimal('penalty_amount', 10, 2)->nullable();   // only if it's a money deduction
-            $table->boolean('is_automatic')->default(false);
-
-            $table->timestamp('revoked_at')->nullable();
-            $table->foreignUuid('revoked_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->string('revoked_reason')->nullable();
-
-            $table->timestamps();
-
-            $table->index(['user_id', 'revoked_at']);
-        });
-
-        Schema::create('warnings', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('user_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignUuid('issued_by')->constrained('users');
-            $table->string('reason');
-            $table->foreignUuid('strike_id')->nullable()->constrained('strikes')->nullOnDelete();
-
-            $table->timestamp('revoked_at')->nullable();
-            $table->foreignUuid('revoked_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->string('revoked_reason')->nullable();
-
-            $table->timestamps();
-
-            $table->index(['user_id', 'strike_id', 'revoked_at']);
-        });
-        
-    */
+    return LeaveRequest::with([
+            'user:id,name,role,department_id',
+            'approver:id,name'
+        ])
+        ->where('user_id', $owner->id)
+        ->latest()
+        ->paginate(15);
+}
+    
+    }

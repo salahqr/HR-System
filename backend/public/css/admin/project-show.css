@@ -1,0 +1,127 @@
+/* ---------- Page heading ---------- */
+[data-project-detail] > .page-heading { align-items: center; gap: 18px; margin-bottom: 20px; }
+[data-project-detail] > .page-heading h1 { overflow-wrap: anywhere; letter-spacing: -.01em; }
+[data-project-detail] > .page-heading p { font-size: 14px; line-height: 1.55; color: var(--muted); }
+[data-project-detail] > .page-heading > .button { flex: 0 0 auto; min-height: 42px; }
+
+/* ---------- Overview card ---------- */
+.project-header-card {
+  position: relative;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 28px;
+  padding: clamp(20px, 3vw, 30px);
+  overflow: hidden;
+}
+.project-header-card::before {            /* accent bar */
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 4px;
+  background: var(--info);
+}
+.project-header-card > div:first-child { min-width: 0; }
+.project-header-card .eyebrow {
+  display: inline-block; color: var(--info);
+  font-size: 11px; font-weight: 750; letter-spacing: .1em;
+}
+.project-header-card h2 {
+  margin: 8px 0 6px; font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere;
+}
+.project-header-card p {
+  max-width: 72ch; margin: 0; color: var(--muted);
+  font-size: 14px; line-height: 1.65; overflow-wrap: anywhere;
+}
+.project-actions {
+  display: flex; min-width: min(100%, 330px); flex-wrap: wrap; align-items: flex-end; gap: 9px;
+  justify-content: flex-end;
+}
+.project-actions .button { min-height: 42px; }
+.project-actions [hidden] { display: none !important; }
+.project-status-control { min-width: 170px; flex: 1 1 170px; margin: 0; }
+.project-status-control .field-label { font-size: 12px; font-weight: 650; color: var(--muted); }
+
+/* ---------- Info + members ---------- */
+.project-detail-grid {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 16px; margin-top: 18px; align-items: start;
+}
+.project-detail-grid .content-card { min-width: 0; }
+.project-detail-grid .content-card > h2 { margin: 0; font-size: 18px; }
+
+.project-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; }
+.project-fact {
+  min-width: 0; min-height: 78px; padding: 13px 15px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.project-fact:hover { border-color: var(--info); box-shadow: 0 2px 10px rgb(0 0 0 / .05); }
+.project-fact dt {
+  margin-bottom: 6px; color: var(--muted);
+  font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+}
+.project-fact dd { margin: 0; color: var(--text); font-size: 15px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
+
+.content-card-heading { display: flex; min-height: 46px; align-items: center; justify-content: space-between; gap: 16px; }
+.content-card-heading > div { min-width: 0; }
+.content-card-heading h2 { margin: 0; font-size: 18px; }
+.content-card-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.content-card-heading .button { flex: 0 0 auto; min-height: 40px; }
+
+.project-members { display: grid; gap: 8px; margin-top: 16px; max-height: 380px; overflow-y: auto; padding-right: 2px; }
+.project-member-row {
+  display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface); transition: border-color .15s ease, background-color .15s ease;
+}
+.project-member-row:hover { border-color: var(--info); }
+.project-member-info { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 9px; }
+.project-member-info strong { font-size: 14px; overflow-wrap: anywhere; }
+
+/* ---------- Empty states ---------- */
+.project-detail-grid .empty-state,
+.project-tasks .empty-state {
+  padding: 28px 16px; text-align: center; color: var(--muted); font-size: 14px;
+  border: 1px dashed var(--border); border-radius: var(--radius);
+}
+
+/* ---------- Tasks ---------- */
+.project-tasks { margin-top: 18px; overflow: hidden; }
+.project-tasks [data-project-tasks] { min-width: 0; margin-top: 16px; overflow-x: auto; }
+.project-tasks [data-project-tasks] table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.project-tasks th {
+  padding: 10px 14px; text-align: left; color: var(--muted);
+  font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+  border-bottom: 1px solid var(--border);
+}
+.project-tasks td { padding: 12px 14px; font-size: 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.project-tasks tbody tr { transition: background-color .15s ease; }
+.project-tasks tbody tr:hover { background: color-mix(in srgb, var(--info) 5%, transparent); }
+.project-tasks tbody tr:last-child td { border-bottom: 0; }
+.task-status-select { min-height: 38px; min-width: 130px; padding: 6px 10px; font-size: 13px; }
+.project-tasks .table-actions { display: flex; gap: 6px; }
+
+/* ---------- Focus ---------- */
+[data-project-detail] :is(a, button, select, input):focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-project-detail] * { transition: none !important; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+  .project-detail-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  [data-project-detail] > .page-heading { align-items: stretch; }
+  [data-project-detail] > .page-heading > .button { width: 100%; }
+  .project-header-card { flex-direction: column; align-items: stretch; gap: 18px; }
+  .project-actions { width: 100%; min-width: 0; justify-content: stretch; }
+  .project-actions .button { flex: 1 1 auto; }
+  .project-status-control { flex: 1 1 100%; }
+  .project-detail-grid { gap: 13px; }
+  .project-tasks { margin-top: 14px; }
+}
+@media (max-width: 480px) {
+  .project-facts { grid-template-columns: minmax(0, 1fr); }
+  .content-card-heading { align-items: flex-start; flex-wrap: wrap; }
+  .content-card-heading .button { width: 100%; }
+  .project-member-row { align-items: flex-start; }
+}

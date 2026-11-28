@@ -15,7 +15,7 @@ Based on the final build list and the ERD (15 tables).
 | Frontend | React |
 | Backend API | PHP, Laravel, Sanctum (cookie sessions) |
 | Database | MySQL (the `sessions` table holds login sessions) |
-| Face recognition | Python, FastAPI, Hugging Face model, as a separate microservice |
+| Face recognition | Python, FastAPI, [Hugging Face model](https://huggingface.co/opencv/face_detection_yunet), as a separate microservice |
 | Scheduler | Laravel Scheduler (daily attendance job, match log cleanup) |
 | Email | Laravel Mail with an SMTP service, used only for the password reset email |
 | Deployment | Docker Compose |

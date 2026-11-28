@@ -1,16 +1,23 @@
 <?php
 
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\DepartmentController;
-use App\Http\Controllers\WebhookController;
-use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\{
+    AuthController,
+    UserController,
+    DepartmentController,
+    WebhookController,
+    AttendanceController,
+    DashboardController,
+    LeaveRequestController,
+    StrikeController,
+    WarningController,
+    ProjectController,
+    TaskController,
+};
 use Illuminate\Support\Facades\Route;
 
-Route::get('/healthz', function () {
-    return response()->json(['status' => 'ok']);
-});
+Route::get('/healthz', fn () => response()->json(['status' => 'ok']));
 
+/* ---------- Auth ---------- */
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
     Route::post('/login', 'login');
     Route::post('/refresh', 'refresh');
@@ -18,10 +25,13 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
     Route::post('/reset-password', 'resetPassword');
 
     Route::middleware('jwt')->group(function () {
+        Route::get('/nme', 'me');
+        Route::post('/first-login-password', 'firstLoginPassword');
         Route::post('/logout', 'logout');
     });
 });
 
+/* ---------- Users ---------- */
 Route::prefix('user')
     ->controller(UserController::class)
     ->middleware('jwt')
@@ -29,35 +39,120 @@ Route::prefix('user')
         Route::get('/users', 'getUsers');
         Route::get('/users/{id}', 'getSpecificUser');
         Route::post('/users', 'createUser');
-
         Route::put('/users/{user}', 'updateUser');
+        
+
+
     });
 
+/* ---------- Departments ---------- */
 Route::prefix('departments')
     ->controller(DepartmentController::class)
     ->middleware('jwt')
     ->group(function () {
         Route::get('/', 'getDepartment');
-        Route::get('/my', 'getMyDepartment');
+        Route::get('/my', 'getMyDepartment');        // keep above {department}
         Route::get('/{department}', 'getSpecificDepartment');
         Route::post('/', 'createDepartment');
-        Route::put('/', 'updateDepartment');
+        Route::put('/{department}', 'updateDepartment');
     });
 
+/* ---------- Projects ---------- */
+Route::controller(ProjectController::class)
+    ->middleware('jwt')
+    ->group(function () {
+        Route::get('/projects/my', 'my');
+        Route::get('/projects', 'index');
+        Route::post('/projects', 'store');
+        Route::get('/projects/{project}', 'show');
+        Route::put('/projects/{project}', 'update');
+        Route::patch('/projects/{project}/status', 'updateStatus');
+        Route::patch('/projects/{project}/archive', 'archive');
+        Route::patch('/projects/{project}/restore', 'restore');
+        Route::post('/projects/{project}/members', 'addMember');
+        Route::delete('/projects/{project}/members/{user}', 'removeMember');
+    });
 
+/* ---------- Tasks ---------- */
+Route::controller(TaskController::class)
+    ->middleware('jwt')
+    ->group(function () {
+        Route::get('/tasks/my', 'my');
+        Route::get('/projects/{project}/tasks', 'index');
+        Route::post('/projects/{project}/tasks', 'store');
+        Route::put('/tasks/{task}', 'update');
+        Route::patch('/tasks/{task}/status', 'updateStatus');
+        Route::patch('/tasks/{task}/archive', 'archive');
+    });
+
+/* ---------- Webhooks / public attendance ---------- */
 Route::post('/webhooks/faceRecognition', [WebhookController::class, 'faceRecognition'])
     ->middleware('signature');
+
 Route::get('/attendance/recognize', [AttendanceController::class, 'recognize']);
 
+/* ---------- Attendance ---------- */
 
+Route::controller(AttendanceController::class)
+    ->middleware('jwt')
+    ->group(function () {
+        Route::get('/attendance/me/today', 'getMyToday');
+        Route::get('/users/{user}/attendance', 'getUserAttendance');
 
-Route::middleware('auth:api')->group(function () {
-    Route::get('/attendance/me/today', [AttendanceController::class, 'getMyToday']);
-    Route::get('/users/{user}/attendance', [AttendanceController::class, 'getUserAttendance']);
+        Route::middleware('role:admin,hr')->group(function () {
+            Route::get('/attendance', 'getAttendance');
+            Route::put('/attendance/{attendance}', 'updateManual');
 
-    Route::middleware('role:admin,hr')->group(function () {
-        Route::get('/attendance', [AttendanceController::class, 'getAttendance']);
-        Route::put('/attendance/{attendance}', [AttendanceController::class, 'updateManual']);
-        Route::post('/users/{user}/face-profile', [AttendanceController::class, 'enrollFace']);
+            Route::post('/users/{user}/face-profile', 'enrollFace');
+
+            Route::post(
+                '/users/{user}/face-profile/reset',
+                'resetFaceEnrollment'
+            );
+        });
     });
-});
+
+
+/* ---------- Leave requests ---------- */
+Route::prefix('leave-requests')
+    ->controller(LeaveRequestController::class)
+    ->middleware('jwt')
+    ->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::get('/{id}', 'show');
+        Route::put('/{id}', 'update');                // owner edits own
+        Route::put('/{id}/cancel', 'cancel');         // owner
+
+        Route::put('/{id}/decision', 'decide')        // HR/admin
+            ->middleware('role:admin,hr');
+
+        Route::get('/users/{userId}/leave-requests', 'employeeHistory');                // owner edits own
+
+    });
+
+/* ---------- Warnings ---------- */
+Route::prefix('warnings')
+    ->controller(WarningController::class)
+    ->middleware('jwt')
+    ->group(function () {
+        Route::get('/my', 'my');                      // keep above {warning} routes
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::patch('/{warning}/revoke', 'revoke');
+    });
+
+/* ---------- Strikes ---------- */
+Route::prefix('strikes')
+    ->controller(StrikeController::class)
+    ->middleware('jwt')
+    ->group(function () {
+        Route::get('/my', 'my');
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::patch('/{strike}/revoke', 'revoke');
+    });
+
+Route::get('/admin/dashboard', [DashboardController::class, 'admin'])
+    ->middleware(['jwt', 'role:admin']);
+

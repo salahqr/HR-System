@@ -8,7 +8,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Tymon\JWTAuth\Contracts\JWTSubject;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class User extends Authenticatable implements JWTSubject
 {
@@ -44,23 +44,34 @@ class User extends Authenticatable implements JWTSubject
             'salary' => 'decimal:2',
             'hire_date' => 'date',
             'archived_at' => 'datetime',
-            'password' => 'hashed', // hashes on assignment: never call Hash::make yourself
+            'is_supervisor' => 'boolean',
+            'face_enrolled_at' => 'datetime',
+            'password' => 'hashed',
             'must_change_password' => 'boolean',
         ];
     }
 
+    // User belongs to a department
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'department_id');
+    }
 
-// User belongs to a department
-public function department(): BelongsTo
-{
-    return $this->belongsTo(Department::class, 'department_id');
-}
+    // User may be the head of multiple departments
+    public function headedDepartments(): HasMany
+    {
+        return $this->hasMany(Department::class, 'head_id');
+    }
 
-// User may be the head of a department
-public function headedDepartment(): HasOne
-{
-    return $this->hasOne(Department::class, 'head_id');
-}
+    public function warnings(): HasMany
+    {
+        return $this->hasMany(Warning::class);
+    }
+
+    public function strikes(): HasMany
+    {
+        return $this->hasMany(Strike::class);
+    }
 
     // The token's "sub" claim = the user's UUID
     public function getJWTIdentifier()
@@ -74,8 +85,27 @@ public function headedDepartment(): HasOne
         return ['role' => $this->role];
     }
 
-    public function attendance()
+    public function attendance(): HasMany
     {
         return $this->hasMany(Attendance::class);
+    }
+
+    public function isHrOrAbove(): bool
+    {
+        return in_array($this->role, ['hr', 'admin'], true);
+    }
+
+    // Used by WarningController and StrikeController
+    public function canManage(User $target): bool
+    {
+        if ($this->id === $target->id) {
+            return false;
+        }
+
+        return match ($this->role) {
+            'admin' => $target->role !== 'admin',
+            'hr' => $this->is_supervisor || $target->role === 'employee',
+            default => false,
+        };
     }
 }

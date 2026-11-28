@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Department;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -18,7 +17,13 @@ class DepartmentController extends Controller
      */
     public function getDepartment(Request $request)
     {
-        $this->authorizeRoles($request, ['admin', 'hr']);
+        $user = $request->user();
+        $isDepartmentHead = $user->role === 'employee'
+            && $user->headedDepartments()->exists();
+
+        if (!$isDepartmentHead) {
+            $this->authorizeRoles($request, ['admin', 'hr']);
+        }
 
         $request->validate([
             'name' => ['sometimes', 'nullable', 'string'],
@@ -27,17 +32,21 @@ class DepartmentController extends Controller
         ]);
 
         if ($request->boolean('all')) {
-            return response()->json(
-                Department::query()
-                    ->whereNull('archived_at')
-                    ->orderBy('name')
-                    ->get(['id', 'name'])
-            );
+            $departments = Department::query()->whereNull('archived_at');
+            if ($isDepartmentHead) {
+                $departments->where('head_id', $user->id);
+            }
+
+            return response()->json($departments->orderBy('name')->get(['id', 'name']));
         }
 
         $query = Department::query()
             ->with('head:id,name')
             ->withCount('users');
+
+        if ($isDepartmentHead) {
+            $query->where('head_id', $user->id);
+        }
 
         if ($request->filled('name')) {
             $query->where('name', 'like', '%' . $request->name . '%');
@@ -61,7 +70,12 @@ class DepartmentController extends Controller
         Request $request,
         Department $department
     ) {
-        $this->authorizeRoles($request, ['admin', 'hr']);
+        $user = $request->user();
+        $canManageDepartments = in_array($user->role, ['admin', 'hr'], true);
+        $isOwnHeadedDepartment = $user->role === 'employee'
+            && $department->head_id === $user->id;
+
+        abort_unless($canManageDepartments || $isOwnHeadedDepartment, 403, 'Forbidden.');
 
         $department->load('head:id,name');
         $department->loadCount('users');
@@ -106,9 +120,7 @@ class DepartmentController extends Controller
             'head_id' => [
                 'nullable',
                 'uuid',
-                Rule::exists('users', 'id')
-                    ->where('role', 'hr')
-                    ->whereNull('archived_at'),
+                Rule::exists('users', 'id')->whereNull('archived_at'),
             ],
 
             'work_start_time' => ['required', 'date_format:H:i'],
@@ -120,28 +132,9 @@ class DepartmentController extends Controller
             'timezone' => ['required', 'timezone'],
         ]);
 
-        // Same head rule as update: an active HR member.
-        // On create the department has no members yet, so the HR must be unassigned.
-        if (!empty($validated['head_id'])) {
-            $head = User::findOrFail($validated['head_id']);
-
-            if ($head->department_id !== null) {
-                return response()->json([
-                    'message' => 'The selected HR already belongs to another department.',
-                ], 422);
-            }
-        }
-
-        $department = DB::transaction(function () use ($validated) {
-            $department = Department::create($validated);
-
-            if (!empty($validated['head_id'])) {
-                User::where('id', $validated['head_id'])
-                    ->update(['department_id' => $department->id]);
-            }
-
-            return $department;
-        });
+        // Department heads are separate from department membership. Selecting a
+        // head never changes the selected person's own department assignment.
+        $department = Department::create($validated);
 
         return response()->json([
             'message' => 'Department created successfully.',
@@ -189,9 +182,7 @@ class DepartmentController extends Controller
                 'sometimes',
                 'nullable',
                 'uuid',
-                Rule::exists('users', 'id')
-                    ->where('role', 'hr')
-                    ->whereNull('archived_at'),
+                Rule::exists('users', 'id')->whereNull('archived_at'),
             ],
 
             'work_start_time' => ['sometimes', 'date_format:H:i'],
@@ -219,17 +210,6 @@ class DepartmentController extends Controller
         $validated = $request->validate(
             array_intersect_key($rules, array_flip($allowedFields))
         );
-
-        // The head must be an active HR member of THIS department.
-        if (!empty($validated['head_id'])) {
-            $head = User::findOrFail($validated['head_id']);
-
-            if ($head->department_id !== $department->id) {
-                return response()->json([
-                    'message' => 'The department head must be an HR member assigned to this department.',
-                ], 422);
-            }
-        }
 
         // Archiving rules.
         $archiving = array_key_exists('is_active', $validated)
@@ -276,13 +256,13 @@ class DepartmentController extends Controller
     private function weekDays(): array
     {
         return [
-            'monday',
-            'tuesday',
-            'wednesday',
-            'thursday',
-            'friday',
-            'saturday',
-            'sunday',
+            'mon',
+            'tue',
+            'wed',
+            'thu',
+            'fri',
+            'sat',
+            'sun',
         ];
     }
 

@@ -116,3 +116,60 @@ Nav bar by role:
 | **Present** | `#15803D` |
 | **Late** | `#B45309` |
 | **Absent / Overdue** | `#B91C1C` |
+
+
+
+
+
+
+
+
+Role	Color	HEX
+Main background	White	#FFFFFF
+Secondary background	Light Grey	#F4F6FA
+Sidebar	Charcoal Black	#121820
+Main text	Deep Navy	#0B1220
+Secondary text	Slate	#64748B
+Primary button	Navy	#3968AC
+Primary hover	Dark Navy	#2F5590
+Secondary button	Teal	#0F766E
+Secondary hover	Dark Teal	#115E59
+Borders	Light Grey	#E2E8F0
+
+Status colors
+Status	HEX
+Present / Approved	#15803D
+Late / Pending	#B45309
+Absent / Rejected	#B91C1C
+Information	#3968AC
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+| Role                    | Hex                               |
+| ----------------------- | --------------------------------- |
+| Background              | `#FFFFFF`                         |
+| Surface                 | `#F4F6FA`                         |
+| Sidebar                 | `#121820`                         |
+| Text                    | `#0B1220`                         |
+| Muted text              | `#475569`                         |
+| Border                  | `#E2E8F0`                         |
+| Primary / hover         | `#3968AC` / `#2F5590`             |
+| Accent                  | `#0F766E` (hover `#115E59`)       |
+| Present / Late / Absent | `#15803D` / `#B45309` / `#B91C1C` |
