@@ -52,6 +52,21 @@
       if (avatar) avatar.textContent = ui.initials(user.name);
       const normalizedRole = workspaceRole(user.role);
       const currentPath = window.location.pathname.replace(/\/+$/, "");
+      const modePicker = document.querySelector("[data-admin-mode-picker]");
+      if (modePicker) {
+        const isHr = normalizedRole === "hr";
+        modePicker.hidden = !isHr;
+        const modeSelect = modePicker.querySelector("[data-admin-mode-select]");
+        if (modeSelect && isHr) {
+          modeSelect.value = "/hr/dashboard";
+          if (modeSelect.dataset.bound !== "true") {
+            modeSelect.dataset.bound = "true";
+            modeSelect.addEventListener("change", () => {
+              if (modeSelect.value) window.location.assign(modeSelect.value);
+            });
+          }
+        }
+      }
       const isProjectsPage = currentPath.startsWith("/admin/projects");
       const isEmployee = normalizedRole === "employee";
       if (!["admin", "hr"].includes(normalizedRole) && !(isEmployee && isProjectsPage)) {
@@ -69,11 +84,11 @@
       if (normalizedRole === "hr") {
         if (dashboardLink) dashboardLink.href = body.dataset.hrDashboardUrl;
         if (workspaceHome) workspaceHome.href = body.dataset.hrDashboardUrl;
-        if (dashboardLabel) dashboardLabel.textContent = "HR workspace";
+        if (dashboardLabel) dashboardLabel.textContent = "HR dashboard";
       } else if (isEmployee) {
         if (dashboardLink) dashboardLink.href = body.dataset.employeeDashboardUrl;
         if (workspaceHome) workspaceHome.href = body.dataset.employeeDashboardUrl;
-        if (dashboardLabel) dashboardLabel.textContent = "My workspace";
+        if (dashboardLabel) dashboardLabel.textContent = "Employee";
       }
       if (isEmployee) {
         document.querySelectorAll("[data-admin-nav]").forEach((link) => {
@@ -86,6 +101,15 @@
         const search = document.querySelector("[data-person-search]");
         if (search) search.hidden = true;
       }
+      document.querySelectorAll("[data-admin-nav]").forEach((link) => {
+        const target = new URL(link.href, window.location.href);
+        const targetPath = target.pathname.replace(/\/+$/, "") || "/";
+        const isProjectSection = link.hasAttribute("data-project-nav") && currentPath.startsWith("/admin/projects");
+        const active = currentPath === targetPath || isProjectSection;
+        link.classList.toggle("active", active);
+        if (active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
       if (dashboardLink && normalizedRole === "hr") {
         const current = window.location.pathname.replace(/\/+$/, "");
         if (current !== new URL(body.dataset.hrDashboardUrl, window.location.href).pathname.replace(/\/+$/, "")) {

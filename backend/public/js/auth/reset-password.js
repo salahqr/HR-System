@@ -4,14 +4,19 @@
   if (!form) return;
   const feedback = document.querySelector("[data-feedback]");
   const segments = window.location.pathname.split("/").filter(Boolean);
-  const routeCode = segments[segments.length - 1] || "";
+  const query = new URLSearchParams(window.location.search);
+  const routeCode = query.get("code") || segments[segments.length - 1] || "";
+  const routeEmail = query.get("email") || "";
   const codeInput = form.elements.code;
   const emailInput = form.elements.email;
   const isFirstLogin = new URLSearchParams(window.location.search).get("first_login") === "1" ||
     window.sessionStorage.getItem("terviq-forced-password-reset") === "1";
   const savedEmail = window.sessionStorage.getItem("terviq-password-reset-email");
   if (/^[A-Z0-9]{6}$/i.test(routeCode)) codeInput.value = routeCode.toUpperCase();
-  if (savedEmail) {
+  if (routeEmail) {
+    emailInput.value = routeEmail;
+    emailInput.readOnly = true;
+  } else if (savedEmail) {
     emailInput.value = savedEmail;
     if (isFirstLogin) emailInput.readOnly = true;
   }

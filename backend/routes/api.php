@@ -12,6 +12,7 @@ use App\Http\Controllers\{
     WarningController,
     ProjectController,
     TaskController,
+    WorkAttachmentController,
 };
 use Illuminate\Support\Facades\Route;
 
@@ -40,10 +41,12 @@ Route::prefix('user')
         Route::get('/users/{id}', 'getSpecificUser');
         Route::post('/users', 'createUser');
         Route::put('/users/{user}', 'updateUser');
-        
-
-
     });
+
+Route::post(
+    '/users/{user}/password-reset-email',
+    [AuthController::class, 'sendAdminPasswordReset']
+)->middleware(['jwt', 'role:admin']);
 
 /* ---------- Departments ---------- */
 Route::prefix('departments')
@@ -85,11 +88,29 @@ Route::controller(TaskController::class)
         Route::patch('/tasks/{task}/archive', 'archive');
     });
 
-/* ---------- Webhooks / public attendance ---------- */
+/* ---------- Private project/task attachments ---------- */
+Route::controller(WorkAttachmentController::class)
+    ->middleware('jwt')
+    ->group(function () {
+        Route::post('/projects/{project}/attachments', 'storeProject');
+        Route::delete('/projects/{project}/attachments/{attachment}', 'deleteProject');
+        Route::get('/projects/{project}/attachments/{attachment}/download', 'downloadProject');
+        Route::get('/projects/{project}/attachments/{attachment}/preview', 'previewProject');
+
+        Route::post('/tasks/{task}/attachments', 'storeTask');
+        Route::delete('/tasks/{task}/attachments/{attachment}', 'deleteTask');
+        Route::get('/tasks/{task}/attachments/{attachment}/download', 'downloadTask');
+        Route::get('/tasks/{task}/attachments/{attachment}/preview', 'previewTask');
+    });
+
+/* ---------- Signed face-service callbacks / public attendance scan ---------- */
 Route::post('/webhooks/faceRecognition', [WebhookController::class, 'faceRecognition'])
     ->middleware('signature');
 
-Route::get('/attendance/recognize', [AttendanceController::class, 'recognize']);
+Route::post('/attendance/recognize', [AttendanceController::class, 'recognize'])
+    ->middleware('signature');
+Route::post('/attendance/scan-public', [AttendanceController::class, 'scanPublic'])
+    ->middleware('throttle:8,1');
 
 /* ---------- Attendance ---------- */
 
@@ -98,12 +119,11 @@ Route::controller(AttendanceController::class)
     ->group(function () {
         Route::get('/attendance/me/today', 'getMyToday');
         Route::get('/users/{user}/attendance', 'getUserAttendance');
+    Route::post('/users/{user}/face-profile', 'enrollFace');
 
         Route::middleware('role:admin,hr')->group(function () {
             Route::get('/attendance', 'getAttendance');
             Route::put('/attendance/{attendance}', 'updateManual');
-
-            Route::post('/users/{user}/face-profile', 'enrollFace');
 
             Route::post(
                 '/users/{user}/face-profile/reset',
@@ -153,6 +173,13 @@ Route::prefix('strikes')
         Route::patch('/{strike}/revoke', 'revoke');
     });
 
+    
 Route::get('/admin/dashboard', [DashboardController::class, 'admin'])
     ->middleware(['jwt', 'role:admin']);
 
+Route::get('/hr/reports/hr-summary', [DashboardController::class, 'hrSummary'])
+    ->middleware(['jwt', 'role:hr']);
+Route::get('/employee/dashboard', [DashboardController::class, 'employee'])
+    ->middleware('jwt');
+Route::get('/employee/access', [DashboardController::class, 'employeeAccess'])
+    ->middleware('jwt');

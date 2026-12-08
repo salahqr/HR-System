@@ -1,7 +1,7 @@
 
 @extends('layouts.adminlayout')
 
-@section('title', 'Employee profile | TERVIQ')
+@section('title', 'Employee profile | PresenceHR')
 @section('page-title', 'Employee profile')
 
 @push('styles')
@@ -237,7 +237,6 @@
 
                     <div class="pagination" data-profile-strikes-pagination></div>
                 </div>
-
             </section>
         </div>
 
@@ -270,14 +269,21 @@
                      aria-live="polite"></div>
             </section>
 
-            <div class="notice notice-warning profile-permission-note">
-                <span class="notice-icon" aria-hidden="true">!</span>
-                <span>
-                    Salary and allowance changes are limited by current backend permissions.
-                    This profile view does not include payroll processing.
-                </span>
-            </div>
+            <section class="panel content-card face-card password-reset-card">
+                <span class="profile-aside-label">ACCOUNT SECURITY</span>
 
+                <h2>Password reset</h2>
+
+                <p>Send this employee a short-lived reset code and a link to choose a new password.</p>
+
+                <button class="button button-secondary"
+                        type="button"
+                        data-send-password-reset
+                        hidden>
+                    Send password reset email
+                </button>
+
+            </section>
         </aside>
     </div>
 
@@ -326,6 +332,50 @@
             </button>
         </footer>
 
+    </dialog>
+
+    <!-- Send password reset email confirmation dialog -->
+    <dialog class="dialog profile-edit-dialog"
+            data-password-reset-dialog
+            aria-labelledby="password-reset-heading">
+
+        <div class="dialog-header">
+            <div>
+                <span class="profile-eyebrow">ACCOUNT SECURITY</span>
+                <h2 id="password-reset-heading">Send a password reset email?</h2>
+            </div>
+
+            <button class="icon-button"
+                    type="button"
+                    data-close-password-reset
+                    aria-label="Close">×</button>
+        </div>
+
+        <div class="dialog-body">
+            <p>
+                Send a one-time code to
+                <strong data-password-reset-employee>this employee</strong>.
+                The code expires after five minutes.
+            </p>
+            <div class="sr-status"
+                 data-password-reset-dialog-feedback
+                 role="status"
+                 aria-live="polite"></div>
+        </div>
+
+        <footer class="dialog-footer">
+            <button class="button button-secondary"
+                    type="button"
+                    data-close-password-reset>
+                Cancel
+            </button>
+
+            <button class="button"
+                    type="button"
+                    data-confirm-password-reset>
+                Send reset email
+            </button>
+        </footer>
     </dialog>
 
     <!-- Edit employee dialog -->

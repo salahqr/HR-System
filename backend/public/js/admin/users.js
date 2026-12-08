@@ -44,7 +44,7 @@
     const current = actor();
     return !!current && (
       current.role === "admin" ||
-      (current.role === "hr" && current.is_supervisor)
+      current.role === "hr"
     );
   }
 
@@ -68,7 +68,7 @@
     const description = pageRoot.querySelector("[data-directory-description]");
     const scope = pageRoot.querySelector("[data-directory-scope]");
     if (current && current.role === "hr" && !current.is_supervisor) {
-      if (description) description.textContent = "Manage employee accounts in your HR workspace. Archived profiles remain recoverable.";
+      if (description) description.textContent = "Manage employee accounts with your HR access. Archived profiles remain recoverable.";
       if (scope) scope.textContent = "Search employees by name, title or department. This account only sees employee profiles.";
     }
   }
@@ -83,6 +83,8 @@
         ? ["admin", "hr", "employee"]
         : role === "hr" && actor().is_supervisor
           ? ["hr", "employee"]
+          : role === "hr"
+            ? ["employee"]
           : [];
     select.replaceChildren(...roles.map((value) => ui.element("option", { value }, value === "hr" ? "HR" : `${value[0].toUpperCase()}${value.slice(1)}`)));
     if (currentRole && roles.includes(currentRole)) select.value = currentRole;
@@ -123,6 +125,20 @@
     return String(role || "employee")
       .replaceAll("_", " ")
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+
+  function accountTypeCell(person) {
+    const wrap = ui.element("div", { className: "account-type-stack" });
+    wrap.append(ui.element("strong", {}, roleLabel(person.role)));
+    const capabilities = [];
+    if (person.is_head_of_department || person.headed_departments_exists) capabilities.push("Department head");
+    if (person.is_project_manager || person.led_projects_exists) capabilities.push("Project manager");
+    if (capabilities.length) {
+      const badges = ui.element("div", { className: "account-capabilities" });
+      capabilities.forEach((label) => badges.append(ui.element("span", { className: "account-capability" }, label)));
+      wrap.append(badges);
+    }
+    return wrap;
   }
 
   function getNameCell(person) {
@@ -171,7 +187,7 @@
       });
       ui.table(table, [
         { key: "name", label: "Employee", render: getNameCell },
-        { key: "role", label: "Account type", render: (person) => roleLabel(person.role) },
+        { key: "role", label: "Account type", render: accountTypeCell },
         { key: "department_name", label: "Department" },
         { key: "email", label: "Work email" },
         { key: "record_status", label: "Status", render: (person) => ui.badge(person.record_status) },

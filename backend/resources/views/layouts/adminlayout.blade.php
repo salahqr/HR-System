@@ -5,32 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
 
-  <title>@yield('title', config('app.name', 'TERVIQ').' Admin')</title>
+  <title>@yield('title', config('app.name', 'PresenceHR').' Admin')</title>
 
   <link rel="stylesheet" href="{{ asset('css/index.css') }}">
   <link rel="stylesheet" href="{{ asset('css/shared.css') }}">
   <link rel="stylesheet" href="{{ asset('css/admin/index.css') }}">
   <link rel="stylesheet" href="{{ asset('css/admin/layout.css') }}">
   <link rel="stylesheet" href="{{ asset('css/admin/page-insights.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/attachments.css') }}">
 
   @stack('styles')
 </head>
 
 <body
-  data-login-url="{{ route('terviq.login') }}"
-  data-first-login-url="{{ route('terviq.password.reset') }}"
-  data-home-url="{{ route('terviq.home') }}"
-  data-admin-dashboard-url="{{ route('terviq.admin.dashboard') }}"
-  data-hr-dashboard-url="{{ route('terviq.hr.dashboard') }}"
-  data-employee-dashboard-url="{{ route('terviq.employee.dashboard') }}"
+  data-login-url="{{ route('terviq.login', [], false) }}"
+  data-first-login-url="{{ route('terviq.password.reset', [], false) }}"
+  data-home-url="{{ route('terviq.home', [], false) }}"
+  data-admin-dashboard-url="{{ route('terviq.admin.dashboard', [], false) }}"
+  data-hr-dashboard-url="{{ route('terviq.hr.dashboard', [], false) }}"
+  data-employee-dashboard-url="{{ route('terviq.employee.dashboard', [], false) }}"
 >
 
 <div class="admin-shell">
 
-  <aside class="admin-sidebar" data-admin-sidebar aria-label="Workspace navigation">
+  <aside class="admin-sidebar" data-admin-sidebar aria-label="PresenceHR navigation">
 
     <a class="admin-brand" href="{{ route('terviq.admin.dashboard') }}" data-workspace-home>
-      <svg class="brand-mark" viewBox="0 0 40 40" role="img" aria-label="TERVIQ">
+      <svg class="brand-mark" viewBox="0 0 40 40" role="img" aria-label="PresenceHR">
         <path
           d="M6 21 15 8l6 8 5-7 8 10-8 12-7-8-5 8z"
           fill="none"
@@ -48,10 +49,10 @@
         />
       </svg>
 
-      <span>{{ config('app.name', 'TERVIQ') }}</span>
+      <span>PresenceHR</span>
     </a>
 
-    <nav class="admin-nav" aria-label="Workspace">
+    <nav class="admin-nav" aria-label="Main menu">
 
       <a href="{{ route('terviq.admin.dashboard') }}" data-admin-nav data-dashboard-nav>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -103,7 +104,7 @@
         Warnings &amp; strikes
       </a>
 
-      <a href="{{ route('terviq.admin.projects.index') }}" data-admin-nav data-project-nav>
+      <a href="{{ route('terviq.admin.projects.index', [], false) }}" data-admin-nav data-project-nav>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
           <path d="M3 10h18"/>
@@ -111,45 +112,35 @@
         <span>Projects</span>
       </a>
 
+      <label class="admin-mode-picker" data-admin-mode-picker hidden>
+        <span>Switch view</span>
+        <select class="control" data-admin-mode-select aria-label="Switch to another PresenceHR view">
+          <option value="/hr/dashboard">HR dashboard</option>
+          <option value="/employee/dashboard?mode=personal">Personal employee view</option>
+        </select>
+      </label>
+
     </nav>
-<svg class="sidebar-wave-art"
-     viewBox="0 0 222 260"
-     preserveAspectRatio="none"
-     aria-hidden="true">
-  <defs>
-    <!-- light teal ribbon: invisible on the left, brighter on the right -->
-    <linearGradient id="gradTeal" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%"   stop-color="#137a82" stop-opacity="0"/>
-      <stop offset="55%"  stop-color="#16878e" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#1fa3a6" stop-opacity="0.70"/>
-    </linearGradient>
 
-    <!-- dark blue ribbon: lies over the teal one -->
-    <linearGradient id="gradDark" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%"   stop-color="#0a2f3b" stop-opacity="0"/>
-      <stop offset="55%"  stop-color="#0c3a48" stop-opacity="0.45"/>
-      <stop offset="100%" stop-color="#0e4656" stop-opacity="0.85"/>
-    </linearGradient>
-
-    <filter id="silk" x="-5%" y="-5%" width="110%" height="110%">
-      <feGaussianBlur stdDeviation="1.4"/>
-    </filter>
-  </defs>
-
-  <g filter="url(#silk)">
-    <!-- teal ribbon (behind) -->
-    <path d="M0,150 C60,175 130,120 222,40
-             L222,125 C140,195 60,230 0,215 Z"
-          fill="url(#gradTeal)"/>
-
-    <!-- dark ribbon (in front, overlaps the lower half of the teal one) -->
-    <path d="M0,195 C70,215 140,160 222,95
-             L222,185 C150,235 70,255 0,245 Z"
-          fill="url(#gradDark)"/>
-  </g>
-</svg>
-
-
+    <!-- Silk wave (lines are drawn by js/admin/sidebar-wave.js) -->
+    <svg class="sidebar-wave" id="sideWave" viewBox="0 0 248 400"
+         preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sF" gradientUnits="userSpaceOnUse" x1="0" y1="400" x2="248" y2="110">
+          <stop offset="0"  stop-color="#1B3E48" stop-opacity="0"/>
+          <stop offset=".5" stop-color="#1B3E48" stop-opacity=".9"/>
+          <stop offset="1"  stop-color="#267C80" stop-opacity=".75"/>
+        </linearGradient>
+        <linearGradient id="sLn" gradientUnits="userSpaceOnUse" x1="0" y1="400" x2="248" y2="110">
+          <stop offset="0"   stop-color="#5CC9C3" stop-opacity="0"/>
+          <stop offset=".45" stop-color="#5CC9C3" stop-opacity=".9"/>
+          <stop offset="1"   stop-color="#8FE9E2" stop-opacity="1"/>
+        </linearGradient>
+        <filter id="sB" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="10"/>
+        </filter>
+      </defs>
+    </svg>
 
     <div class="admin-sidebar-bottom">
 
@@ -192,7 +183,7 @@
           </svg>
         </button>
 
-        <strong>@yield('page-title', 'TERVIQ Admin')</strong>
+        <strong>@yield('page-title', 'PresenceHR Admin')</strong>
 
       </div>
 
@@ -258,6 +249,8 @@
 
 <script src="{{ asset('js/api.js') }}" defer></script>
 <script src="{{ asset('js/shared.js') }}" defer></script>
+<script src="{{ asset('js/attachment-ui.js') }}" defer></script>
+<script src="{{ asset('js/admin/sidebar-wave.js') }}" defer></script>
 <script src="{{ asset('js/admin/layout.js') }}" defer></script>
 <script src="{{ asset('js/admin/page-insights.js') }}" defer></script>
 

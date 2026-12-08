@@ -1,5 +1,5 @@
 @extends('layouts.adminlayout')
-@section('title', 'Projects | TERVIQ')
+@section('title', 'Projects | PresenceHR')
 @section('page-title', 'Projects')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin/project-common.css') }}">
@@ -37,6 +37,19 @@
           <label class="field"><span class="field-label">Departments</span><select class="control" name="department_ids" multiple size="5" required aria-describedby="project-department-help"></select><small class="field-help" id="project-department-help">Select one or more departments. The lead and members must belong to the selected departments.</small></label>
           <label class="field span-all" data-project-members-field><span class="field-label">Initial members</span><select class="control" name="member_ids" multiple size="6"></select><small class="field-help">Optional. Project leads are added as members automatically.</small></label>
         </div>
+        <section class="attachment-section" data-project-create-files-section>
+          <div class="attachment-section-heading">
+            <div><h3>Project files</h3><p>Optional. Files upload after the project is created.</p></div>
+            <label class="attachment-picker">
+              <span>Choose files</span>
+              <small>Up to 10 MB each</small>
+              <input type="file" name="project_attachments" data-project-create-files multiple
+                     accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                     aria-label="Choose project files">
+            </label>
+          </div>
+          <div data-project-create-pending></div>
+        </section>
         <div class="auth-feedback" data-project-form-feedback role="status"></div>
       </div>
       <footer class="dialog-footer"><button class="button button-secondary" type="button" data-close-project>Cancel</button><button class="button" type="submit"><span data-project-submit-label>Create project</span></button></footer>

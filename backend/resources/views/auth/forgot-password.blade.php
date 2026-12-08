@@ -1,14 +1,14 @@
 @extends('layouts.site')
-@section('title', 'Reset your password | TERVIQ')
+@section('title', 'Reset your password | PresenceHR')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/auth/forgot-password.css') }}">
 @endpush
 @section('content')
 <main class="auth-page">
   <section class="auth-side">
-    <a class="brand-lockup" href="{{ route('terviq.home') }}"><span>{{ config('app.name', 'TERVIQ') }}</span></a>
-    <div class="auth-story"><span class="eyebrow">ACCOUNT SUPPORT</span><h1>Get back to your workspace.</h1><p>Request a six-character password reset code using the email address associated with your TERVIQ account.</p></div>
-    <span class="auth-foot">{{ config('app.name', 'TERVIQ') }} · HR and project management</span>
+    <a class="brand-lockup" href="{{ route('terviq.home') }}"><span>PresenceHR</span></a>
+    <div class="auth-story"><span class="eyebrow">ACCOUNT SUPPORT</span><h1>Get back to your PresenceHR account.</h1><p>Request a six-character password reset code using the email address associated with your PresenceHR account.</p></div>
+    <span class="auth-foot">PresenceHR · HR and project management</span>
   </section>
   <section class="auth-main">
     <div class="auth-card">
@@ -19,7 +19,7 @@
         <button class="button" type="submit">Send reset code</button>
       </form>
       <div class="auth-feedback" data-feedback aria-live="polite"></div>
-      <div class="auth-links"><a href="{{ route('terviq.login') }}">Back to sign in</a><a href="{{ route('terviq.home') }}">Back to TERVIQ</a><a data-reset-link hidden>Enter reset code</a></div>
+      <div class="auth-links"><a href="{{ route('terviq.login') }}"> Back to sign in  </a><a href="{{ route('terviq.home') }}">   Back to PresenceHR</a><a data-reset-link hidden>Enter reset code</a></div>
     </div>
   </section>
 </main>

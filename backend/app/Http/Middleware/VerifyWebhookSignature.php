@@ -15,16 +15,21 @@ class VerifyWebhookSignature
      */
     public function handle(Request $request, Closure $next): Response
     {
-       $signature = $request->header('X-Signature');
+        $signature = $request->header('X-Signature');
+        $secret = config('services.face.secret');
 
         if (! $signature) {
             abort(403, 'Missing signature');
         }
 
+        if (!is_string($secret) || $secret === '') {
+            abort(503, 'Webhook signature verification is not configured.');
+        }
+
         $expected = hash_hmac(
             'sha256',
             $request->getContent(), 
-            config('services.face.secret')
+            $secret
         );
 
         if (! hash_equals($expected, $signature)) {

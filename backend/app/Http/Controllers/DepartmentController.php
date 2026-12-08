@@ -152,10 +152,13 @@ class DepartmentController extends Controller
 
         $isAdmin = $user->role === 'admin';
         $isHR = $user->role === 'hr';
+        $isHeadOfThisDepartment = $user->role === 'employee'
+            && (string) $department->head_id === (string) $user->id;
 
-        abort_unless($isAdmin || $isHR, 403, 'Forbidden.');
+        abort_unless($isAdmin || $isHR || $isHeadOfThisDepartment, 403, 'Forbidden.');
 
-        // Admin: everything. Any HR (normal or supervisor): only who the head is.
+        // Admin: everything. HR: only who the head is. Department heads:
+        // only the name and work schedule of their own department.
         if ($isAdmin) {
             $allowedFields = [
                 'name',
@@ -166,8 +169,16 @@ class DepartmentController extends Controller
                 'timezone',
                 'is_active',
             ];
-        } else {
+        } elseif ($isHR) {
             $allowedFields = ['head_id'];
+        } else {
+            $allowedFields = [
+                'name',
+                'work_start_time',
+                'grace_period_minutes',
+                'working_days',
+                'timezone',
+            ];
         }
 
         $rules = [

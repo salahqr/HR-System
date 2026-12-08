@@ -25,17 +25,18 @@ class TaskController extends Controller
     }
 
     public function my(Request $request)
-    {
-        return response()->json(
-            Task::where('assignee_id', $request->user()->id)
-                ->whereNull('archived_at')
-                ->whereHas('project', fn ($q) => $q->whereNull('archived_at'))
-                ->when($request->status, fn ($q, $s) => $q->where('status', $s))
-                ->with('project:id,name')
-                ->orderBy('due_date')
-                ->paginate(20)
-        );
-    }
+{
+    return response()->json(
+        Task::where('assignee_id', $request->user()->id)
+            ->whereNull('archived_at')
+            ->whereHas('project', fn ($q) => $q->whereNull('archived_at'))
+            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->with('project:id,name')
+            ->orderByRaw('due_date IS NULL')
+            ->orderBy('due_date')
+            ->paginate(20)
+    );
+}
 
     public function store(Request $request, Project $project)
     {

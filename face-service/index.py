@@ -1,258 +1,337 @@
+import base64
+import hmac
 import json
-import time
 import os
-import cv2
-import numpy as np
-import mysql.connector
-import httpx
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-from dotenv import load_dotenv
+import time
+from datetime import datetime, timezone
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+from uuid import UUID
 
-load_dotenv()
+import cv2
+import httpx
+import mysql.connector
+import numpy as np
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Header, HTTPException
+from pydantic import BaseModel, Field
+
+load_dotenv(Path(__file__).with_name(".env"))
 
 from liveness import check_liveness
 
-YUNET_PATH = "models/face_detection_yunet_2023mar.onnx"
-SFACE_PATH = "models/face_recognition_sface_2021dec.onnx"
 
-COSINE_THRESHOLD = 0.363
-TIMEOUT_SECONDS = 15 # return to 15 later 
-MIN_FACE_WIDTH = 80      # px, rejects faces that are too far from the camera
-SHOW_PREVIEW = True      
+ROOT = Path(__file__).resolve().parent
+MODEL_DIR = Path(os.getenv("FACE_MODEL_DIR", str(ROOT / "models")))
+YUNET_PATH = MODEL_DIR / "face_detection_yunet_2023mar.onnx"
+SFACE_PATH = MODEL_DIR / "face_recognition_sface_2021dec.onnx"
+MIN_FACE_WIDTH = int(os.getenv("MIN_FACE_WIDTH", "80"))
+COSINE_THRESHOLD = float(os.getenv("COSINE_THRESHOLD", "0.363"))
+LARAVEL_API_URL = os.getenv("LARAVEL_API_URL", "http://127.0.0.1:8000/api").rstrip("/")
+
+app = FastAPI(title="TERVIQ Face Service", version="1.0.0")
 
 
-def get_db():
-    return mysql.connector.connect(
-        host=os.getenv("DB_HOST"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        database=os.getenv("DB_NAME")
+class EnrollRequest(BaseModel):
+    user_id: UUID
+    frames: list[str] = Field(min_length=5, max_length=5)
+
+
+class RecognizeRequest(BaseModel):
+    frames: list[str] = Field(min_length=5, max_length=5)
+    expected_user_id: UUID | None = None
+
+
+def require_laravel(request_secret: Annotated[str | None, Header(alias="X-Face-Secret")] = None) -> None:
+    expected = os.getenv("FACE_SERVICE_TOKEN")
+    if not expected:
+        raise HTTPException(status_code=503, detail="Face service authentication is not configured")
+    if not request_secret or not hmac.compare_digest(expected, request_secret):
+        raise HTTPException(status_code=403, detail="Invalid face service credentials")
+
+
+@lru_cache(maxsize=1)
+def load_face_models():
+    missing = [str(path) for path in (YUNET_PATH, SFACE_PATH) if not path.is_file()]
+    if missing:
+        raise HTTPException(
+            status_code=503,
+            detail="Face model files are missing. Place the supplied YuNet and SFace ONNX models in face-service/models.",
+        )
+    try:
+        detector = cv2.FaceDetectorYN.create(
+            str(YUNET_PATH), "", (320, 320), score_threshold=0.8
+        )
+        recognizer = cv2.FaceRecognizerSF.create(str(SFACE_PATH), "")
+    except cv2.error as error:
+        raise HTTPException(status_code=503, detail="The face models could not be loaded") from error
+    return detector, recognizer
+
+
+def get_database():
+    required = ("DB_HOST", "DB_USER", "DB_NAME")
+    missing = [name for name in required if not os.getenv(name)]
+    if missing:
+        raise HTTPException(
+            status_code=503,
+            detail="Face database settings are incomplete: " + ", ".join(missing),
+        )
+    try:
+        return mysql.connector.connect(
+            host=os.environ["DB_HOST"],
+            port=int(os.getenv("DB_PORT", "3306")),
+            user=os.environ["DB_USER"],
+            password=os.getenv("DB_PASSWORD", ""),
+            database=os.environ["DB_NAME"],
+            connection_timeout=8,
+        )
+    except mysql.connector.Error as error:
+        raise HTTPException(status_code=503, detail="The face database is unavailable") from error
+
+
+def ensure_embeddings_table(connection):
+    cursor = connection.cursor()
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS face_embeddings (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            user_id CHAR(36) NOT NULL UNIQUE,
+            embedding JSON NOT NULL
+        )
+        """
     )
+    connection.commit()
+    return cursor
 
 
-def init_db():
-    db = get_db()
+def decode_frame(image_data: str) -> np.ndarray:
+    prefix = "data:image/jpeg;base64,"
+    if not image_data.startswith(prefix):
+        raise HTTPException(status_code=422, detail="Frames must be JPEG data URLs")
     try:
-        cursor = db.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS face_embeddings (
-                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                user_id CHAR(36) NOT NULL UNIQUE,
-                embedding JSON NOT NULL
-            )
-        """)
-        db.commit()
-        cursor.close()
-    finally:
-        db.close()
+        image_bytes = base64.b64decode(image_data[len(prefix):], validate=True)
+    except (ValueError, base64.binascii.Error) as error:
+        raise HTTPException(status_code=422, detail="A captured frame is not valid base64") from error
+    if not image_bytes or len(image_bytes) > 1_000_000:
+        raise HTTPException(status_code=413, detail="A captured frame is empty or too large")
+    image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise HTTPException(status_code=422, detail="A captured frame is not a readable image")
+    return image
 
 
-init_db()
-
-app = FastAPI()
-
-detector = cv2.FaceDetectorYN.create(YUNET_PATH, "", (320, 320), score_threshold=0.8)
-recognizer = cv2.FaceRecognizerSF.create(SFACE_PATH, "")
-
-
-def get_face_embedding(frames_needed: int = 1) -> list[float]:
-    camera = cv2.VideoCapture(0)
-    if not camera.isOpened():
-        raise HTTPException(status_code=503, detail="Camera not available")
-
+def embedding_for_frames(frames: list[str]) -> list[float]:
+    detector, recognizer = load_face_models()
     embeddings = []
-    start = time.time()
+    for image_data in frames:
+        frame = decode_frame(image_data)
+        height, width = frame.shape[:2]
+        detector.setInputSize((width, height))
+        _, faces = detector.detect(frame)
+        if faces is None or len(faces) != 1:
+            raise HTTPException(
+                status_code=422,
+                detail="Each captured frame must contain exactly one visible face",
+            )
+        face = faces[0]
+        if face[2] < MIN_FACE_WIDTH:
+            raise HTTPException(status_code=422, detail="Move closer to the camera and try again")
+        try:
+            live, _ = check_liveness(frame, face[:4])
+        except (cv2.error, FileNotFoundError) as error:
+            raise HTTPException(status_code=503, detail="Face liveness models are unavailable") from error
+        if not live:
+            raise HTTPException(status_code=422, detail="The live-face check did not pass")
+        aligned = recognizer.alignCrop(frame, face)
+        embeddings.append(recognizer.feature(aligned).flatten())
 
+    average = np.mean(embeddings, axis=0).astype(np.float32)
+    return average.tolist()
+
+
+def find_user(user_embedding: list[float]) -> tuple[str | None, float]:
+    _, recognizer = load_face_models()
+    query = np.asarray(user_embedding, dtype=np.float32).reshape(1, -1)
+    connection = get_database()
     try:
-        while len(embeddings) < frames_needed:
-            if time.time() - start > TIMEOUT_SECONDS:
-                raise HTTPException(status_code=408, detail="Could not capture a clear face in time")
-
-            success, frame = camera.read()
-            if not success:
-                raise HTTPException(status_code=503, detail="Failed to read from camera")
-
-            height, width = frame.shape[:2]
-            detector.setInputSize((width, height))
-            _, faces = detector.detect(frame)
-
-            if SHOW_PREVIEW:
-                display = frame.copy()
-                if faces is not None:
-                    for face in faces:
-                        x, y, w, h = face[:4].astype(int)
-                        center = (x + w // 2, y + h // 2)
-                        SCALE = 1.2  # 1.0 = exact face box, bigger = larger ellipse
-                        axes = (int(w * SCALE / 2), int(h * SCALE / 2))
-                        color = (0, 255, 0) if len(faces) == 1 else (0, 0, 255)
-                        cv2.ellipse(display, center, axes, 0, 0, 360, color, 2)
-                cv2.imshow("Camera", display)
-                cv2.waitKey(1)
-
-            if faces is None or len(faces) != 1:
-                continue
-
-            face = faces[0]
-            if face[2] < MIN_FACE_WIDTH:
-                continue
-
-            is_real, live_score = check_liveness(frame, face[:4])   # NEW: 3. is it real?
-            if not is_real:                  
-                print("not real face ")                        # NEW
-                continue                                             
-
-            aligned_face = recognizer.alignCrop(frame, face)
-            embedding = recognizer.feature(aligned_face)
-            embeddings.append(embedding.flatten())
-    finally:
-        camera.release()
-        if SHOW_PREVIEW:
-            cv2.destroyAllWindows()
-
-    mean_embedding = np.mean(embeddings, axis=0)
-    return mean_embedding.astype(np.float32).tolist()
-
-
-def get_user(user_embedding: list[float]) -> tuple[str, float]:
-    # shape (1, 128) float32 is what recognizer.match expects
-    query = np.array(user_embedding, dtype=np.float32).reshape(1, -1)
-
-    db = get_db()
-    try:
-        cursor = db.cursor()
+        cursor = ensure_embeddings_table(connection)
         cursor.execute("SELECT user_id, embedding FROM face_embeddings")
         rows = cursor.fetchall()
         cursor.close()
+    except mysql.connector.Error as error:
+        raise HTTPException(status_code=503, detail="Could not read enrolled face records") from error
     finally:
-        db.close()
+        connection.close()
 
     best_user, best_score = None, -1.0
-
-    for user_id, embedding_json in rows:
-        saved = np.array(json.loads(embedding_json), dtype=np.float32).reshape(1, -1)
-        score = recognizer.match(saved, query, cv2.FaceRecognizerSF_FR_COSINE)
+    for user_id, raw_embedding in rows:
+        try:
+            saved_values = json.loads(raw_embedding) if isinstance(raw_embedding, str) else raw_embedding
+            saved = np.asarray(saved_values, dtype=np.float32).reshape(1, -1)
+            score = float(recognizer.match(saved, query, cv2.FaceRecognizerSF_FR_COSINE))
+        except (ValueError, TypeError, cv2.error):
+            continue
         if score > best_score:
-            best_user, best_score = user_id, score
+            best_user, best_score = str(user_id), score
 
-    # threshold is checked ONCE, after we know the best candidate
     if best_user is None or best_score < COSINE_THRESHOLD:
-        raise HTTPException(status_code=401, detail="User not recognized")
-
-    return best_user, float(best_score)
-
-
-class EnrollRequest(BaseModel):
-    user_id: str
+        return None, best_score
+    return best_user, best_score
 
 
-LARAVEL_URL = "http://127.0.0.1:8000/api"
-FACERECOGNITION_WEBHOOK_SECRET = os.getenv(
-    "FACERECOGNITION_WEBHOOK_SECRET"
-)
 
-# Request model
-class EnrollRequest(BaseModel):
-    user_id: int
+async def call_laravel(endpoint: str, payload: dict) -> dict:
+    secret = os.getenv("FACERECOGNITION_WEBHOOK_SECRET")
 
+    if not secret:
+        raise HTTPException(
+            status_code=503,
+            detail="Laravel webhook signing is not configured"
+        )
 
-async def call_laravel(endpoint: str, data: dict):
+    body = json.dumps(
+        payload,
+        separators=(",", ":"),
+        ensure_ascii=False
+    ).encode("utf-8")
+
+    signature = hmac.new(
+        secret.encode("utf-8"),
+        body,
+        "sha256"
+    ).hexdigest()
+
+    url = f"{LARAVEL_API_URL}/{endpoint.lstrip('/')}"
+
+    print("Sending callback to:", url)
 
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-
+        async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(
-                f"{LARAVEL_URL.rstrip('/')}/{endpoint.lstrip('/')}",
-                json=data,
+                url,
+                content=body,
                 headers={
-                    "X-Signature": FACERECOGNITION_WEBHOOK_SECRET
-                }
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-Signature": signature,
+                },
             )
+
+            print("Laravel status:", response.status_code)
+            print("Laravel response:", response.text)
 
             response.raise_for_status()
 
-            return response.json()
+            result = response.json()
 
-    except httpx.HTTPStatusError as e:
+            if not isinstance(result, dict):
+                raise HTTPException(
+                    status_code=502,
+                    detail="Laravel returned an invalid callback response"
+                )
+
+            return result
+
+    except httpx.HTTPStatusError as error:
+        print("Laravel HTTP error:", error.response.status_code)
+        print("Laravel error response:", error.response.text)
+
         raise HTTPException(
             status_code=502,
-            detail=f"Laravel returned status {e.response.status_code}"
-        )
+            detail=f"Laravel rejected the callback ({error.response.status_code})"
+        ) from error
 
-    except httpx.RequestError:
+    except httpx.RequestError as error:
+        print("Laravel connection error:", repr(error))
+
         raise HTTPException(
             status_code=502,
             detail="Could not connect to Laravel"
-        )
+        ) from error
 
 
-# Enroll employee face
+    
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
 @app.post("/enroll")
-async def enroll(body: EnrollRequest):
-
-    embedding = get_face_embedding(frames_needed=5)
-
-    db = get_db()
-
+async def enroll(
+    body: EnrollRequest,
+    _authorized: None = Depends(require_laravel),
+):
+    embedding = embedding_for_frames(body.frames)
+    connection = get_database()
     try:
-        cursor = db.cursor()
-
+        cursor = ensure_embeddings_table(connection)
         cursor.execute(
             """
             INSERT INTO face_embeddings (user_id, embedding)
             VALUES (%s, %s)
             ON DUPLICATE KEY UPDATE embedding = VALUES(embedding)
             """,
-            (body.user_id, json.dumps(embedding))
+            (str(body.user_id), json.dumps(embedding)),
         )
-
-        db.commit()
+        connection.commit()
         cursor.close()
-
+    except mysql.connector.Error as error:
+        raise HTTPException(status_code=503, detail="Could not save the face enrollment") from error
     finally:
-        db.close()
-
-    laravel_response = await call_laravel(
-        "/webhooks/faceRecognition",
-        {
-            "user_id": body.user_id,
-            "status": "enrolled"
-        }
-    )
+        connection.close()
 
     return {
         "status": "enrolled",
-        "user_id": body.user_id,
-        "laravel": laravel_response
+        "user_id": str(body.user_id),
+        "message": callback.get("message", "Face enrollment completed."),
     }
 
 
-# Recognize employee and record attendance
+@app.delete("/enroll/{user_id}")
+async def delete_enrollment(
+    user_id: UUID,
+    _authorized: None = Depends(require_laravel),
+):
+    connection = get_database()
+    try:
+        cursor = ensure_embeddings_table(connection)
+        cursor.execute(
+            "DELETE FROM face_embeddings WHERE user_id = %s",
+            (str(user_id),),
+        )
+        deleted = cursor.rowcount > 0
+        connection.commit()
+        cursor.close()
+    except mysql.connector.Error as error:
+        raise HTTPException(status_code=503, detail="Could not remove the face enrollment") from error
+    finally:
+        connection.close()
+
+    return {
+        "status": "removed" if deleted else "not_enrolled",
+        "user_id": str(user_id),
+    }
+
+
 @app.post("/recognize")
-async def recognize():
-
-    embedding = get_face_embedding(frames_needed=5)
-
-    user_id, score = get_user(embedding)
-
+async def recognize(
+    body: RecognizeRequest,
+    _authorized: None = Depends(require_laravel),
+):
+    embedding = embedding_for_frames(body.frames)
+    user_id, confidence = find_user(embedding)
     if user_id is None:
-        return {
-            "status": "not_recognized",
-            "user_id": None
-        }
+        return {"status": "not_recognized", "user_id": None}
 
-    laravel_response = await call_laravel(
-        "/attendance/recognize",
-        {
-            "user_id": user_id,
-            "recognized_at": datetime.now(timezone.utc).isoformat()
-        }
-    )
+    if body.expected_user_id and user_id != str(body.expected_user_id):
+        return {"status": "wrong_user", "user_id": None}
 
     return {
         "status": "recognized",
         "user_id": user_id,
-        "confidence": score,
-        "time": time.time(),
-        "laravel": laravel_response
+        "confidence": confidence,
+        "recognized_at": datetime.now(timezone.utc).isoformat(),
     }

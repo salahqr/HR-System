@@ -1,5 +1,5 @@
 @extends('layouts.site')
-@section('title', 'Page not found | TERVIQ')
+@section('title', 'Page not found | PresenceHR')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/errors/404.css') }}">
 @endpush

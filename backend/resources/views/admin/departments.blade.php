@@ -1,5 +1,5 @@
 @extends('layouts.adminlayout')
-@section('title', 'Departments | TERVIQ')
+@section('title', 'Departments | PresenceHR')
 @section('page-title', 'Departments')
 @push('styles')
   <link rel="stylesheet" href="{{ asset('css/admin/departments.css') }}">

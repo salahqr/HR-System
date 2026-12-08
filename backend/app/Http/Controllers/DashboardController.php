@@ -7,11 +7,13 @@ use App\Models\Department;
 use App\Models\LeaveRequest;
 use App\Models\Project;
 use App\Models\Strike;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Warning;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -93,4 +95,196 @@ class DashboardController extends Controller
             ],
         ]);
     }
+
+    public function hrSummary(Request $request): JsonResponse
+    {
+        $hr = $request->user();
+        abort_unless($hr?->role === 'hr', 403, 'HR users only.');
+
+        $today = now()->toDateString();
+        $from  = now()->subDays(6)->toDateString();
+
+        // One scope used by every number below.
+        $visibleUsers = fn($query) => $query
+            ->whereNull('archived_at')
+            ->where(function ($scope) use ($hr) {
+                $scope->where('role', 'employee');
+
+                if ($hr->is_supervisor) {
+                    $scope->orWhereIn('role', ['hr', 'admin']);
+                } else {
+                    $scope->orWhere(fn($q) => $q->whereKey($hr->id));
+                }
+            });
+
+        // One query for the whole week. Today is the last day of the trend.
+        $byDate = Attendance::query()
+            ->whereBetween('date', [$from, $today])
+            ->whereHas('user', $visibleUsers)
+            ->selectRaw('date, status, COUNT(*) as total')
+            ->groupBy('date', 'status')
+            ->get()
+            ->groupBy(fn($row) => Carbon::parse($row->date)->toDateString());
+
+        // Fill every day, so days without records show as zeros.
+        $trend = collect(range(6, 0))->map(function ($daysAgo) use ($byDate) {
+            $date   = now()->subDays($daysAgo)->toDateString();
+            $counts = ($byDate[$date] ?? collect())->pluck('total', 'status');
+
+            return [
+                'date'    => $date,
+                'present' => (int) ($counts['present'] ?? 0),
+                'late'    => (int) ($counts['late'] ?? 0),
+                'absent'  => (int) ($counts['absent'] ?? 0),
+            ];
+        })->values();
+
+        $todayRow = $trend->last();
+
+        return response()->json([
+            'headcount' => User::query()->where($visibleUsers)->count(),
+            'today' => [
+                'present'  => $todayRow['present'],
+                'late'     => $todayRow['late'],
+                'absent'   => $todayRow['absent'],
+                'on_leave' => LeaveRequest::whereHas('user', $visibleUsers)
+                    ->where('status', 'approved')
+                    ->whereDate('start_date', '<=', $today)
+                    ->whereDate('end_date', '>=', $today)
+                    ->count(),
+            ],
+            'discipline' => [
+                'warnings' => Warning::whereNull('revoked_at')->whereHas('user', $visibleUsers)->count(),
+                'strikes'  => Strike::whereNull('revoked_at')->whereHas('user', $visibleUsers)->count(),
+            ],
+            'trend' => $trend,
+        ]);
+    }
+
+
+public function employee(Request $request): JsonResponse
+{
+    $user = $request->user();
+    abort_unless(in_array($user?->role, ['employee', 'hr'], true), 403, 'Personal workspace only.');
+
+    // Use the department timezone, same idea as admin()
+    $tz    = $user->department?->timezone ?? config('app.timezone');
+    $now   = Carbon::now($tz);
+    $today = $now->toDateString();
+
+    // ---- Period for the attendance summary ----
+    $period = $request->query('period', 'month');
+    [$from, $to] = match ($period) {
+        'last_month'   => [
+            $now->copy()->subMonthNoOverflow()->startOfMonth()->toDateString(),
+            $now->copy()->subMonthNoOverflow()->endOfMonth()->toDateString(),
+        ],
+        'three_months' => [
+            $now->copy()->subMonthsNoOverflow(2)->startOfMonth()->toDateString(),
+            $today,
+        ],
+        default        => [$now->copy()->startOfMonth()->toDateString(), $today],
+    };
+
+    // ---- Attendance ----
+    $todayRow = Attendance::where('user_id', $user->id)
+        ->whereDate('date', $today)
+        ->first(['status', 'come_in', 'get_out']);
+
+    $counts = Attendance::where('user_id', $user->id)
+        ->whereBetween('date', [$from, $to])
+        ->selectRaw('status, COUNT(*) as total')
+        ->groupBy('status')
+        ->pluck('total', 'status');
+
+    $workingDays = $counts->except('on_leave')->sum();
+
+    // ---- Leave balance (approved requests this year) ----
+    $usedByType = LeaveRequest::where('user_id', $user->id)
+        ->where('status', 'approved')
+        ->whereYear('start_date', $now->year)
+        ->selectRaw('leave_type, SUM(amount) as used')
+        ->groupBy('leave_type')
+        ->pluck('used', 'leave_type');
+
+    // ---- Projects and tasks ----
+    $activeProjects = Project::whereNull('archived_at')
+        ->whereIn('status', ['not_started', 'in_progress'])
+        ->where(fn ($q) => $q
+            ->where('lead_id', $user->id)
+            ->orWhereIn('id', DB::table('project_members')
+                ->where('user_id', $user->id)
+                ->select('project_id')))
+        ->count();
+
+    $openTasks = Task::where('assignee_id', $user->id)
+        ->whereNull('archived_at')
+        ->where('status', '!=', 'done')
+        ->count();
+
+    return response()->json([
+        'attendance' => [
+            'today' => $todayRow,
+            'summary' => [
+                'working_days' => (int) $workingDays,
+                'counts' => [
+                    'present' => (int) ($counts['present'] ?? 0),
+                    'late'    => (int) ($counts['late'] ?? 0),
+                    'absent'  => (int) ($counts['absent'] ?? 0),
+                ],
+            ],
+        ],
+        'leave_balance' => [
+            'medical_allowance' => (float) $user->medical_allowance,
+            'medical_used'      => (float) ($usedByType['medical'] ?? 0),
+            'normal_allowance'  => (float) $user->normal_allowance,
+            'normal_used'       => (float) ($usedByType['normal'] ?? 0),
+        ],
+        'open_warnings' => Warning::where('user_id', $user->id)
+            ->whereNull('revoked_at')->whereNull('strike_id')->count(),
+        'open_strikes' => Strike::where('user_id', $user->id)
+            ->whereNull('revoked_at')->count(),
+        'active_projects' => $activeProjects,
+        'open_tasks' => $openTasks,
+        'recent_leave_requests' => LeaveRequest::where('user_id', $user->id)
+            ->latest()
+            ->limit(3)
+            ->get(['id', 'leave_type', 'leave_kind', 'start_date', 'end_date',
+                   'amount', 'status', 'created_at']),
+    ]);
 }
+
+public function employeeAccess(Request $request): JsonResponse
+{
+    $user = $request->user();
+    abort_unless(in_array($user?->role, ['employee', 'hr'], true), 403, 'Personal workspace only.');
+
+    $headedDepartments = $user->headedDepartments()
+        ->orderBy('name')
+        ->get(['id', 'name']);
+
+    $projectDepartmentIds = DB::table('project_departments')
+        ->join('projects', 'projects.id', '=', 'project_departments.project_id')
+        ->join('departments', 'departments.id', '=', 'project_departments.department_id')
+        ->where('projects.lead_id', $user->id)
+        ->whereNull('projects.archived_at')
+        ->whereNull('departments.archived_at')
+        ->pluck('departments.id');
+
+    $creationDepartmentIds = $headedDepartments->pluck('id')
+        ->merge($projectDepartmentIds)
+        ->unique()
+        ->values();
+
+    return response()->json([
+        'is_department_head' => $headedDepartments->isNotEmpty(),
+        'is_project_lead' => $user->ledProjects()->exists(),
+        'headed_departments' => $headedDepartments,
+        'project_creation_departments' => Department::whereIn('id', $creationDepartmentIds)
+            ->whereNull('archived_at')
+            ->orderBy('name')
+            ->get(['id', 'name']),
+    ]);
+}
+}
+ 

@@ -1,95 +1,82 @@
-@extends('layouts.rolelayout')
-@section('title', 'HR workspace | TERVIQ')
-@section('role-label', 'HR workspace')
-@section('role-key', 'hr')
+@extends('layouts.adminlayout')
+@section('title', 'HR dashboard | PresenceHR')
+@section('page-title', 'HR dashboard')
+
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/role/hr-dashboard.css') }}">
 @endpush
+
 @section('content')
-<section class="role-dashboard" data-hr-dashboard data-project-route-template="{{ route('terviq.admin.projects.show', ['id' => '__TERVIQ_PROJECT_ID__']) }}">
-  <header class="role-page-heading">
+<section class="role-dashboard" data-hr-dashboard
+         data-project-route-template="{{ route('terviq.admin.projects.show', ['id' => '__TERVIQ_ID__']) }}"
+         data-user-route-template="{{ route('terviq.admin.users.show', ['id' => '__TERVIQ_ID__']) }}">
+
+  <header class="hr-hero">
     <div>
-      <span class="eyebrow">PEOPLE · TIME · SUPPORT</span>
-      <h1>HR workspace</h1>
-      <p>Keep a clear view of attendance and leave requests within the access your account has been granted.</p>
+      <h1 data-greeting>HR dashboard</h1>
+      <p><span data-today></span> · <span data-profile-meta>Checking account details…</span></p>
     </div>
-    <span class="role-heading-mark" aria-hidden="true">HR</span>
+    <div class="hr-hero-actions">
+      <a class="button button-primary" target="_blank" rel="noopener noreferrer"
+         href="{{ route('terviq.admin.users.index', ['create' => 1], false) }}">+ Employee</a>
+      <a class="button button-secondary" target="_blank" rel="noopener noreferrer"
+         href="{{ route('terviq.admin.departments.index', ['create' => 1], false) }}">+ Department</a>
+      <a class="button button-secondary" target="_blank" rel="noopener noreferrer"
+         href="{{ route('terviq.admin.projects.index', ['create' => 1], false) }}">+ Project</a>
+      <button type="button" class="button button-secondary" data-refresh>Refresh</button>
+      <button type="button" class="button button-secondary" data-export disabled>Export CSV</button>
+    </div>
   </header>
-  <section class="panel hr-profile-panel" aria-labelledby="hr-profile-title">
-    <div class="hr-profile-symbol" aria-hidden="true">T</div>
-    <div class="hr-profile-copy">
-      <span class="eyebrow">SIGNED IN AS</span>
-      <h2 id="hr-profile-title" data-hr-profile-name>Loading your profile…</h2>
-      <p data-hr-profile-meta>Checking account details</p>
-    </div>
-    <span class="hr-access-label"><span aria-hidden="true"></span>Permission-aware workspace</span>
+
+  <div data-kpis aria-live="polite"></div>
+
+  <section class="hr-today" data-section="reports" aria-label="Today and attendance trend">
+    <div data-body aria-live="polite"></div>
   </section>
-  <section class="panel role-data-panel" id="hr-attendance" aria-labelledby="hr-attendance-title">
-    <div class="role-panel-heading">
-      <div><span class="eyebrow">TIME RECORDS</span><h2 id="hr-attendance-title">Recent attendance</h2><p>Records available to your HR account, supplied directly by the service.</p></div>
-      <span class="role-live-label"><span aria-hidden="true"></span>Current data</span>
+
+  <section class="panel hr-panel" aria-label="HR records">
+    <div class="hr-tablist" role="tablist" aria-label="HR records">
+      <button type="button" role="tab" class="is-active" aria-selected="true" data-tab="attendance">Attendance</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="employees">Employees</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="discipline">Warnings</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="departments">Departments</button>
+      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="projects">Projects</button>
     </div>
-    <div data-hr-attendance><div class="loading-state">Loading attendance…</div></div>
-    <div class="pagination" data-hr-pagination></div>
-    <a class="hr-panel-link" href="{{ route('terviq.admin.attendance.index') }}">Open attendance filters and corrections</a>
-  </section>
-  <section class="panel hr-leave-panel" id="hr-leave" aria-labelledby="hr-leave-title">
-    <div class="role-panel-heading hr-leave-heading">
-      <div><span class="eyebrow">REQUESTS · REVIEW</span><h2 id="hr-leave-title">Leave requests</h2><p>Review requests in your role-scoped queue. A decision is final once accepted by the service.</p></div>
-      <label class="hr-filter-label" for="hr-leave-filter">Show
-        <select class="control" id="hr-leave-filter" data-hr-leave-filter>
-          <option value="">All requests</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-      </label>
+
+    <div class="hr-pane" role="tabpanel" data-tabpanel="attendance" data-section="attendance">
+      <div class="hr-scroll hr-scroll-flush" data-body></div>
+      <div class="pagination" data-pager></div>
+      <a class="hr-panel-link" href="{{ route('terviq.admin.attendance.index') }}">Filter and correct attendance</a>
     </div>
-    <div data-hr-leave aria-live="polite"><div class="loading-state">Loading leave requests…</div></div>
-    <div class="pagination" data-hr-leave-pagination></div>
-    <a class="hr-panel-link" href="{{ route('terviq.admin.leave-requests.index') }}">Open leave request queue</a>
-  </section>
-  <div class="hr-operations-grid">
-    <section class="panel hr-compact-panel" id="hr-employees" aria-labelledby="hr-employees-title">
-      <div class="role-panel-heading">
-        <div><span class="eyebrow">PEOPLE DIRECTORY</span><h2 id="hr-employees-title">Employees</h2><p>People visible to your HR account.</p></div>
-        <span class="hr-section-mark" aria-hidden="true">01</span>
+
+    <div class="hr-pane" role="tabpanel" data-tabpanel="employees" data-section="employees" hidden>
+      <div class="hr-search">
+        <input class="control" type="search" placeholder="Search by name" aria-label="Search employees by name" data-employee-search>
       </div>
-      <div data-hr-employees><div class="loading-state">Loading people…</div></div>
-      <div class="pagination" data-hr-employees-pagination></div>
+      <div class="hr-scroll" data-body></div>
+      <div class="pagination" data-pager></div>
       <a class="hr-panel-link" href="{{ route('terviq.admin.users.index') }}">Open employee directory</a>
-    </section>
-    <section class="panel hr-compact-panel" id="hr-departments" aria-labelledby="hr-departments-title">
-      <div class="role-panel-heading">
-        <div><span class="eyebrow">TEAM STRUCTURE</span><h2 id="hr-departments-title">Departments</h2><p>Search for an active account and assign or clear the department head.</p></div>
-        <span class="hr-section-mark" aria-hidden="true">02</span>
-      </div>
-      <p class="hr-head-scope-note" data-hr-head-scope>Loading the account visibility for this role…</p>
-      <div data-hr-departments><div class="loading-state">Loading departments…</div></div>
-      <div class="pagination" data-hr-department-pagination></div>
-      <a class="hr-panel-link" href="{{ route('terviq.admin.departments.index') }}">Open department settings</a>
-    </section>
-    <section class="panel hr-compact-panel hr-discipline-panel" id="hr-discipline" aria-labelledby="hr-discipline-title">
-      <div class="role-panel-heading">
-        <div><span class="eyebrow">PEOPLE SUPPORT</span><h2 id="hr-discipline-title">Warnings &amp; strikes</h2><p>Current active records returned by the HR endpoints.</p></div>
-        <span class="hr-section-mark" aria-hidden="true">03</span>
-      </div>
-      <div data-hr-discipline><div class="loading-state">Loading discipline records…</div></div>
-      <a class="hr-panel-link" href="{{ route('terviq.admin.discipline.index') }}">Open warning and strike controls</a>
-    </section>
-    <section class="panel hr-compact-panel" id="hr-projects" aria-labelledby="hr-projects-title">
-      <div class="role-panel-heading">
-        <div><span class="eyebrow">TEAM DELIVERY</span><h2 id="hr-projects-title">Projects</h2><p>Current projects visible to your HR account.</p></div>
-        <span class="hr-section-mark" aria-hidden="true">04</span>
-      </div>
-      <div data-hr-projects><div class="loading-state">Loading projects…</div></div>
-      <a class="hr-panel-link" href="{{ route('terviq.admin.projects.index') }}">Open project workspace</a>
-    </section>
-  </div>
-  <p class="role-security-note">Your access to attendance and leave decisions is determined by your account permissions. No payroll information is shown here.</p>
+    </div>
+
+    <div class="hr-pane" role="tabpanel" data-tabpanel="discipline" data-section="discipline" hidden>
+      <div class="hr-scroll" data-body></div>
+      <a class="hr-panel-link" href="{{ route('terviq.admin.discipline.index') }}">Issue or review records</a>
+    </div>
+
+    <div class="hr-pane" role="tabpanel" data-tabpanel="departments" data-section="departments" hidden>
+      <div class="hr-scroll" data-body></div>
+      <div class="pagination" data-pager></div>
+      <a class="hr-panel-link" href="{{ route('terviq.admin.departments.index') }}">Manage departments</a>
+    </div>
+
+    <div class="hr-pane" role="tabpanel" data-tabpanel="projects" data-section="projects" hidden>
+      <div class="hr-scroll" data-body></div>
+      <a class="hr-panel-link" href="{{ route('terviq.admin.projects.index') }}">Open project directory</a>
+    </div>
+  </section>
 </section>
 @endsection
+
 @push('scripts')
 <script src="{{ asset('js/role/hr-dashboard.js') }}" defer></script>
 @endpush

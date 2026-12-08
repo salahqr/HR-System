@@ -23,8 +23,12 @@
     const headers = Object.assign({ Accept: "application/json" }, options.headers || {});
     const init = { method, credentials: "same-origin", headers };
     if (options.body !== undefined) {
-      headers["Content-Type"] = "application/json";
-      init.body = JSON.stringify(options.body);
+      if (typeof FormData !== "undefined" && options.body instanceof FormData) {
+        init.body = options.body;
+      } else {
+        headers["Content-Type"] = "application/json";
+        init.body = JSON.stringify(options.body);
+      }
     }
     const response = await fetch(base + path, init);
 

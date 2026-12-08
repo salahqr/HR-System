@@ -4,6 +4,7 @@
   if (!root) return;
   const api = window.TerviqApi;
   const ui = window.TerviqUI;
+  const Attach = window.TerviqAttachmentUI;
   const table = root.querySelector("[data-projects-table]");
   const pager = root.querySelector("[data-projects-pagination]");
   const errorNote = root.querySelector("[data-project-error]");
@@ -16,6 +17,9 @@
   const leadSelect = form.elements.lead_id;
   const departmentSelect = form.elements.department_ids;
   const memberSelect = form.elements.member_ids;
+  const createFilesSection = form.querySelector("[data-project-create-files-section]");
+  const createFiles = form.querySelector("[data-project-create-files]");
+  const createPending = form.querySelector("[data-project-create-pending]");
   let editing = null;
   let page = 1;
   let debounce = 0;
@@ -128,6 +132,8 @@
   async function openForm(project) {
     editing = project || null;
     form.reset();
+    createFilesSection.hidden = Boolean(editing);
+    Attach.renderPending(createPending, []);
     form.querySelector("[data-project-form-feedback]").textContent = "";
     root.querySelector("[data-project-dialog-title]").textContent = editing ? `Edit ${editing.name}` : "New project";
     root.querySelector("[data-project-submit-label]").textContent = editing ? "Save changes" : "Create project";
@@ -224,6 +230,13 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
+    const selectedFiles = editing ? [] : Array.from(createFiles.files || []);
+    const fileValidation = Attach.validateFiles(selectedFiles);
+    if (fileValidation.failed.length) {
+      form.querySelector("[data-project-form-feedback]").textContent = Attach.failureSummary(fileValidation.failed);
+      form.querySelector("[data-project-form-feedback]").setAttribute("role", "alert");
+      return;
+    }
     const departmentIds = selectedDepartmentIds();
     if (!departmentIds.length) {
       form.querySelector("[data-project-form-feedback]").textContent = "Select at least one department.";
@@ -246,10 +259,28 @@
     ui.setBusy(button, true, editing ? "Saving…" : "Creating…");
     form.querySelector("[data-project-form-feedback]").textContent = "";
     try {
+      let createdProject = null;
       if (editing) await api.put(`/projects/${encodeURIComponent(editing.id)}`, body);
-      else await api.post("/projects", body);
+      else {
+        const response = await api.post("/projects", body);
+        createdProject = response && (response.project || response.data || response);
+      }
+      let partialMessage = "";
+      if (selectedFiles.length && createdProject && createdProject.id) {
+        const outcome = await Attach.uploadFiles(selectedFiles, (file) => {
+          const formData = new FormData();
+          formData.append("file", file);
+          return api.post(`/projects/${encodeURIComponent(createdProject.id)}/attachments`, formData);
+        });
+        if (outcome.failed.length) {
+          partialMessage = `Project created, but ${outcome.failed.length} file${outcome.failed.length === 1 ? "" : "s"} could not be uploaded: ${Attach.failureSummary(outcome.failed)}. The project was not created again; attach the remaining files from its details.`;
+        }
+      } else if (selectedFiles.length) {
+        partialMessage = "Project created, but files could not be attached because the API did not return its ID. The project was not created again; attach the files from its details.";
+      }
       dialog.close();
-      ui.notify(editing ? "Project updated." : "Project created.");
+      if (partialMessage) ui.notify(partialMessage, true);
+      else ui.notify(editing ? "Project updated." : (selectedFiles.length ? "Project created with files." : "Project created."));
       editing = null;
       page = 1;
       await load();
@@ -261,10 +292,19 @@
     }
   });
 
+  createFiles.addEventListener("change", () => Attach.renderPending(createPending, createFiles.files));
+
   loadDepartments().then(async () => {
     await load();
     const editId = new URLSearchParams(window.location.search).get("edit");
     if (editId) await editProject({ id: editId, name: "project" }, null);
+    const requestedCreate = new URLSearchParams(window.location.search).get("create") === "1";
+    if (requestedCreate && canManageWorkspace()) {
+      await openForm(null);
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete("create");
+      window.history.replaceState({}, "", nextUrl);
+    }
   }).catch((error) => {
     errorNote.hidden = false;
     errorNote.textContent = `Department filters could not be loaded. ${ui.explainError(error)}`;

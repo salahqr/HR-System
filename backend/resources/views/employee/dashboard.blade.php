@@ -1,161 +1,143 @@
 @extends('layouts.rolelayout')
-@section('title', 'My workspace | TERVIQ')
-@section('role-label', 'Employee workspace')
+@section('title', 'Dashboard | PresenceHR')
+@section('role-label', 'Employee dashboard')
 @section('role-key', 'employee')
 @push('styles')
-<link rel="stylesheet" href="{{ asset('css/role/employee-dashboard.css') }}">
+<link rel="stylesheet" href="{{ asset('css/employee.css') }}">
 @endpush
 @section('content')
-<section class="role-dashboard employee-dashboard" data-employee-dashboard data-project-route-template="{{ route('terviq.admin.projects.show', ['id' => '__TERVIQ_PROJECT_ID__']) }}">
-  <header class="role-page-heading">
-    <div>
-      <span class="eyebrow">YOUR WORK · YOUR DETAILS</span>
-      <h1>Your workspace</h1>
-      <p>A clear view of your day, your team, and the work currently in your hands.</p>
+<section class="role-dashboard emp-page" data-emp-dashboard data-projects-url="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : [], false) }}">
+    <header class="emp-hero">
+    <div class="emp-hero-main">
+      <span class="emp-kicker">YOUR WORKDAY</span>
+      <h1 data-greeting>Welcome back</h1>
+      <p>Here is your work summary.</p>
+      <div class="emp-badges emp-chips" data-role-chips hidden></div>
     </div>
-    <span class="role-heading-mark employee-mark" aria-hidden="true">ME</span>
+    <span class="emp-date" data-date></span>
   </header>
-  <section class="panel employee-profile-panel" aria-labelledby="employee-profile-title">
-    <div class="employee-profile-symbol" aria-hidden="true" data-profile-initials>—</div>
-    <div class="employee-profile-copy">
-      <span class="eyebrow">YOUR ACCOUNT</span>
-      <h2 id="employee-profile-title" data-profile-name>Loading your profile…</h2>
-      <p data-profile-meta>Checking account details</p>
+
+  <div class="emp-toolbar">
+    @include('employee.partials.nav', ['active' => 'dashboard'])
+    <div class="emp-management-actions" data-dashboard-actions hidden>
+      <a class="button emp-action" data-dashboard-project-create hidden href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal', 'create' => 1] : ['create' => 1], false) }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Add project</span>
+      </a>
+      <a class="button button-secondary emp-action" data-dashboard-department-settings hidden href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal', 'edit_department' => 1] : ['edit_department' => 1], false) }}#department">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6"/></svg>
+        <span>Update department</span>
+      </a>
     </div>
-    <span class="employee-profile-tag">Personal workspace</span>
-    <button class="button button-secondary employee-profile-edit" type="button" data-edit-my-profile>Edit contact details</button>
-  </section>
-  <div class="employee-info-grid">
-    <section class="panel employee-info-panel" id="employee-attendance" aria-labelledby="today-title">
-      <div class="role-panel-heading"><div><span class="eyebrow">TODAY</span><h2 id="today-title">Your attendance</h2><p data-today-date>Checking your latest record…</p></div><span class="panel-glyph" aria-hidden="true">01</span></div>
-      <div data-today-attendance><div class="loading-state">Loading attendance…</div></div>
-    </section>
-    <section class="panel employee-info-panel" id="employee-department" aria-labelledby="department-title">
-      <div class="role-panel-heading"><div><span class="eyebrow">YOUR TEAM</span><h2 id="department-title">Your department</h2><p>Schedule and department contact.</p></div><span class="panel-glyph panel-glyph-accent" aria-hidden="true">02</span></div>
-      <div data-my-department><div class="loading-state">Loading department…</div></div>
-    </section>
   </div>
-  <section class="panel employee-work-panel" data-my-work>
-    <div class="role-panel-heading employee-work-heading">
-      <div><span class="eyebrow">WHAT’S MOVING</span><h2>My projects and tasks</h2><p>Current project work and tasks assigned to you.</p></div>
-      <span class="employee-work-caption">Updates save to your workspace</span>
-    </div>
-    <div class="employee-work-grid">
-      <section id="employee-projects" aria-labelledby="my-projects-title">
-        <h3 id="my-projects-title">Projects</h3>
-        <div data-my-projects><div class="loading-state">Loading projects…</div></div>
-        <div class="pagination employee-work-pagination" data-my-projects-pagination></div>
-      </section>
-      <section id="employee-tasks" aria-labelledby="my-tasks-title">
-        <h3 id="my-tasks-title">Your tasks</h3>
-        <div data-my-tasks><div class="loading-state">Loading tasks…</div></div>
-        <div class="pagination employee-work-pagination" data-my-tasks-pagination></div>
-      </section>
-    </div>
-  </section>
-  <section class="panel employee-leave-panel" id="employee-leave" aria-labelledby="employee-leave-title">
-    <div class="role-panel-heading employee-leave-heading">
-      <div><span class="eyebrow">TIME AWAY</span><h2 id="employee-leave-title">Your leave</h2><p>Submit a request or keep track of a pending one.</p></div>
-      <button type="button" class="button button-primary" data-leave-create>Request leave</button>
-    </div>
-    <div class="employee-leave-filter">
-      <label for="employee-leave-filter">Filter requests</label>
-      <select class="control" id="employee-leave-filter" data-leave-filter>
-        <option value="">All requests</option>
-        <option value="pending">Pending</option>
-        <option value="approved">Approved</option>
-        <option value="rejected">Rejected</option>
-        <option value="cancelled">Cancelled</option>
-      </select>
-    </div>
-    <div data-my-leave aria-live="polite"><div class="loading-state">Loading your leave…</div></div>
-    <div class="pagination" data-my-leave-pagination></div>
-  </section>
-  <section class="employee-records-grid" id="employee-discipline" aria-label="Personal records">
-    <section class="panel employee-record-panel" aria-labelledby="warnings-title">
-      <div class="role-panel-heading"><div><span class="eyebrow">PERSONAL RECORD</span><h2 id="warnings-title">Warnings</h2><p>Your recorded warnings.</p></div><span class="panel-glyph">04</span></div>
-      <div data-my-warnings><div class="loading-state">Loading records…</div></div>
-      <div class="pagination" data-warning-pagination></div>
-    </section>
-    <section class="panel employee-record-panel" aria-labelledby="strikes-title">
-      <div class="role-panel-heading"><div><span class="eyebrow">PERSONAL RECORD</span><h2 id="strikes-title">Strikes</h2><p>Your recorded strikes.</p></div><span class="panel-glyph panel-glyph-accent">05</span></div>
-      <div data-my-strikes><div class="loading-state">Loading records…</div></div>
-      <div class="pagination" data-strike-pagination></div>
-    </section>
-  </section>
-  <p class="employee-note">Attendance is shown from your latest record. Check-in and face-recognition actions are not available through this workspace.</p>
-  <dialog class="leave-dialog" data-leave-dialog aria-labelledby="leave-dialog-title">
-    <form data-leave-form>
-      <div class="leave-dialog-heading">
-        <div><span class="eyebrow">TIME AWAY</span><h2 id="leave-dialog-title">Request leave</h2><p>Share the dates and a short note for your reviewer.</p></div>
-        <button type="button" class="leave-dialog-close" data-leave-close aria-label="Close leave form">Close</button>
+  
+  <div class="notice notice-error" data-access-error role="alert" hidden></div>
+  <div class="notice notice-error" data-error role="alert" hidden></div>
+
+  <section class="emp-cards" aria-label="Your workday at a glance">
+    <article class="emp-card">
+      <div class="emp-card-top">
+        <span class="emp-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
       </div>
-      <input type="hidden" name="request_id">
-      <label>Leave type
-        <select class="control" name="leave_type" required>
-          <option value="normal">Normal leave</option>
-          <option value="medical">Medical leave</option>
+      <p class="emp-card-label">Today’s attendance</p>
+      <div class="emp-value-row">
+        <span data-today-badge><span class="emp-badge">--</span></span>
+        <strong class="emp-value" data-today-time>--</strong>
+      </div>
+      <p class="emp-card-note" data-today-note>Checking today’s record…</p>
+    </article>
+
+    <article class="emp-card">
+      <div class="emp-card-top">
+        <span class="emp-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+        <a class="emp-link" href="{{ route('terviq.employee.profile', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}#leave">View leave</a>
+      </div>
+      <p class="emp-card-label">Leave balance</p>
+      <p class="emp-value"><span data-leave-left>--</span> <small>days left</small></p>
+      <p class="emp-card-note">Medical and normal leave this year</p>
+    </article>
+
+    <article class="emp-card">
+      <div class="emp-card-top">
+        <span class="emp-icon emp-icon-accent" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/></svg></span>
+      </div>
+      <p class="emp-card-label">Salary</p>
+      <p class="emp-value emp-value-money" data-salary>--</p>
+      <p class="emp-card-note">Set by HR</p>
+    </article>
+
+    <article class="emp-card">
+      <div class="emp-card-top">
+        <span class="emp-icon emp-icon-accent" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg></span>
+        <a class="emp-link" href="{{ route('terviq.employee.profile', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}#records">View records</a>
+      </div>
+      <p class="emp-card-label">Open strikes</p>
+      <p class="emp-value" data-open-strikes>--</p>
+      <p class="emp-card-note" data-open-warnings>Checking your warnings…</p>
+    </article>
+
+    <article class="emp-card">
+      <div class="emp-card-top">
+        <span class="emp-icon emp-icon-accent" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+        <a class="emp-link" href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}">View projects</a>
+      </div>
+      <p class="emp-card-label">Active projects</p>
+      <p class="emp-value" data-active-projects>--</p>
+      <p class="emp-card-note" data-open-tasks>Checking your tasks…</p>
+    </article>
+  </section>
+
+  <section class="emp-grid-3 emp-overview-grid">
+    <article class="emp-panel emp-panel-attendance" id="employee-attendance">
+      <div class="emp-panel-head">
+        <div><span class="emp-panel-kicker">TIME · YOUR RECORD</span><h2>Attendance</h2></div>
+        <select class="control" data-period aria-label="Attendance period">
+          <option value="month">This month</option>
+          <option value="last_month">Last month</option>
+          <option value="three_months">Last 3 months</option>
         </select>
-      </label>
-      <label>Request type
-        <select class="control" name="leave_kind" data-leave-kind required>
-          <option value="full_day">Full day</option>
-          <option value="early">Early departure</option>
-        </select>
-      </label>
-      <label>Start date
-        <input class="control" type="date" name="start_date" required>
-      </label>
-      <label data-full-day-fields>End date
-        <input class="control" type="date" name="end_date">
-      </label>
-      <label data-early-fields hidden>Leave time
-        <input class="control" type="time" name="leave_time">
-      </label>
-      <label class="leave-note-field">Note <span class="optional-label">Optional</span>
-        <textarea class="control" name="note" maxlength="255" rows="3" placeholder="Add a little context"></textarea>
-      </label>
-      <div class="leave-form-error" data-leave-form-error role="alert" tabindex="-1" hidden></div>
-      <div class="leave-dialog-actions">
-        <button type="button" class="button button-secondary" data-leave-close>Cancel</button>
-        <button type="submit" class="button button-primary" data-leave-submit>Send request</button>
       </div>
-    </form>
-  </dialog>
-  <dialog class="leave-dialog account-dialog" data-account-dialog aria-labelledby="account-dialog-title">
-    <form data-account-form>
-      <div class="leave-dialog-heading">
-        <div><span class="eyebrow">YOUR ACCOUNT</span><h2 id="account-dialog-title">Contact details</h2><p>Your name and email are managed by HR. You can update your phone number and address.</p></div>
-        <button type="button" class="leave-dialog-close" data-account-close aria-label="Close contact details">Close</button>
+      <div class="emp-stack" data-attendance-bar></div>
+      <div class="emp-legend" data-attendance-legend><p class="emp-muted">Loading attendance…</p></div>
+      <div class="emp-foot"><span>Days counted</span><strong data-working-days>--</strong></div>
+    </article>
+
+    <article class="emp-panel emp-panel-leave" id="employee-leave">
+      <div class="emp-panel-head"><div><span class="emp-panel-kicker">TIME AWAY</span><h2>Leave balance</h2></div></div>
+      <div class="emp-list" data-leave-balance><p class="emp-muted">Loading leave balance…</p></div>
+      <div class="emp-foot"><span>Total allowance</span><strong data-leave-total>--</strong></div>
+    </article>
+
+    <article class="emp-panel emp-panel-projects" id="employee-projects">
+      <div class="emp-panel-head"><div><span class="emp-panel-kicker">DELIVERY · ACTIVE WORK</span><h2>My projects</h2></div></div>
+      <div data-project-list><p class="emp-muted">Loading projects…</p></div>
+      <div class="emp-foot"><a class="emp-link" href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}">Open all projects</a></div>
+    </article>
+  </section>
+
+  {{-- Shown by dashboard.js only for a project lead or a department head. --}}
+  <section class="emp-panel" data-managed-panel hidden>
+    <div class="emp-panel-head">
+      <div>
+        <h2>Projects you manage</h2>
+        <p class="emp-muted">Open one from the Projects page to add tasks or change the team.</p>
       </div>
-      <label>Phone number
-        <input class="control" type="tel" name="phone" maxlength="20" autocomplete="tel">
-      </label>
-      <label>Address
-        <textarea class="control" name="address" maxlength="500" rows="3" autocomplete="street-address"></textarea>
-      </label>
-      <div class="leave-form-error" data-account-error role="alert" tabindex="-1" hidden></div>
-      <div class="leave-dialog-actions">
-        <button type="button" class="button button-secondary" data-account-close>Cancel</button>
-        <button type="submit" class="button button-primary" data-account-save>Save details</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog class="leave-dialog cancel-leave-dialog" data-cancel-confirm aria-labelledby="cancel-leave-title">
-    <form data-cancel-confirm-form>
-      <div class="leave-dialog-heading">
-        <div><span class="eyebrow">TIME AWAY</span><h2 id="cancel-leave-title">Cancel this request?</h2><p data-cancel-leave-summary>This will update the leave request in your account.</p></div>
-        <button type="button" class="leave-dialog-close" data-cancel-close aria-label="Close confirmation">Close</button>
-      </div>
-      <div class="leave-form-error" data-cancel-leave-error role="alert" tabindex="-1" hidden></div>
-      <div class="leave-dialog-actions">
-        <button type="button" class="button button-secondary" data-cancel-close>Keep request</button>
-        <button type="submit" class="button button-danger" data-cancel-confirm-submit>Cancel request</button>
-      </div>
-    </form>
-  </dialog>
+       <a class="button button-secondary" href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}">Manage projects</a>
+    </div>
+    <div data-managed-list></div>
+  </section>
+
+  <section class="emp-panel emp-requests-panel" id="employee-leave-requests">
+    <div class="emp-panel-head">
+      <h2>Recent leave requests</h2>
+      <a class="button button-primary" href="{{ route('terviq.employee.profile', request()->query('mode') === 'personal' ? ['mode' => 'personal', 'request' => 1] : ['request' => 1]) }}#leave">Request leave</a>
+    </div>
+    <div data-request-list><p class="emp-muted">Loading leave requests…</p></div>
+    <div class="emp-foot"><a class="emp-link" href="{{ route('terviq.employee.profile', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}#leave">See all leave requests</a></div>
+  </section>
 </section>
 @endsection
 @push('scripts')
-<script src="{{ asset('js/role/employee-dashboard.js') }}" defer></script>
+<script src="{{ asset('js/employee/common.js') }}" defer></script>
+<script src="{{ asset('js/employee/dashboard.js') }}" defer></script>
 @endpush

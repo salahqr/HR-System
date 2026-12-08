@@ -44,6 +44,10 @@
 }
 .project-detail-grid .content-card { min-width: 0; }
 .project-detail-grid .content-card > h2 { margin: 0; font-size: 18px; }
+.project-attachments { margin-top: 16px; }
+.project-attachments > [data-project-attachments] { margin-top: 12px; }
+.project-attachments [data-project-attachment-picker][hidden] { display: none; }
+.project-attachments .content-card-heading { align-items: flex-start; }
 
 .project-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; }
 .project-fact {
@@ -85,7 +89,7 @@
 /* ---------- Tasks ---------- */
 .project-tasks { margin-top: 18px; overflow: hidden; }
 .project-tasks [data-project-tasks] { min-width: 0; margin-top: 16px; overflow-x: auto; }
-.project-tasks [data-project-tasks] table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.project-tasks [data-project-tasks] table { width: 100%; min-width: 820px; border-collapse: collapse; }
 .project-tasks th {
   padding: 10px 14px; text-align: left; color: var(--muted);
   font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
@@ -118,6 +122,7 @@
   .project-status-control { flex: 1 1 100%; }
   .project-detail-grid { gap: 13px; }
   .project-tasks { margin-top: 14px; }
+  .project-attachments { margin-top: 13px; }
 }
 @media (max-width: 480px) {
   .project-facts { grid-template-columns: minmax(0, 1fr); }

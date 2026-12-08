@@ -207,6 +207,7 @@
 [data-profile-page] .face-state-block .field-help { margin: 4px 0 0; line-height: 1.5; }
 [data-profile-page] .face-card .button { width: 100%; margin-top: 14px; }
 [data-profile-page] .face-card .sr-status { margin-top: 10px; }
+[data-profile-page] .password-reset-card { border-top: 3px solid var(--info); }
 [data-profile-page] .profile-permission-note { margin: 0; font-size: 13px; line-height: 1.6; }
 [data-profile-page] .profile-permission-note .notice-icon { color: var(--late); }
 [data-profile-page] .visually-blocked { border-color: var(--late); background: var(--late-bg); }

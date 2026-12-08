@@ -5,6 +5,7 @@ use App\Models\{LeaveRequest, User};
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class LeaveRequestController extends Controller
 {
@@ -206,6 +207,10 @@ public function employeeHistory(Request $request, string $userId)
 {
     $actor = $request->user();
     $owner = User::findOrFail($userId);
+    $validated = $request->validate([
+        'status' => ['sometimes', 'nullable', Rule::in(['pending', 'approved', 'rejected', 'cancelled'])],
+        'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+    ]);
 
     // Check whether the signed-in user can view this employee's records.
     abort_unless($this->canView($actor, $owner), 403,
@@ -216,8 +221,10 @@ public function employeeHistory(Request $request, string $userId)
             'approver:id,name'
         ])
         ->where('user_id', $owner->id)
+        ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
         ->latest()
-        ->paginate(15);
+        ->paginate($validated['per_page'] ?? 15)
+        ->withQueryString();
 }
     
     }

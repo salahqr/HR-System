@@ -60,7 +60,14 @@ class User extends Authenticatable implements JWTSubject
     // User may be the head of multiple departments
     public function headedDepartments(): HasMany
     {
-        return $this->hasMany(Department::class, 'head_id');
+        return $this->hasMany(Department::class, 'head_id')
+            ->whereNull('archived_at');
+    }
+
+    public function ledProjects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'lead_id')
+            ->whereNull('archived_at');
     }
 
     public function warnings(): HasMany

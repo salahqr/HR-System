@@ -1,14 +1,14 @@
 @extends('layouts.site')
-@section('title', 'Choose a new password | TERVIQ')
+@section('title', 'Choose a new password | PresenceHR')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/auth/reset-password.css') }}">
 @endpush
 @section('content')
 <main class="auth-page">
   <section class="auth-side">
-    <a class="brand-lockup" href="{{ route('terviq.home') }}"><span>{{ config('app.name', 'TERVIQ') }}</span></a>
+    <a class="brand-lockup" href="{{ route('terviq.home') }}"><span>PresenceHR</span></a>
     <div class="auth-story"><span class="eyebrow">ACCOUNT SUPPORT</span><h1>Choose a new password.</h1><p>Use the six-character reset code sent to your work email.</p></div>
-    <span class="auth-foot">{{ config('app.name', 'TERVIQ') }} · HR and project management</span>
+    <span class="auth-foot">PresenceHR · HR and project management</span>
   </section>
   <section class="auth-main">
     <div class="auth-card">

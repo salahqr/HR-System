@@ -43,26 +43,61 @@
       const role = String(user.role).trim().toLowerCase().replace(/[\s-]+/g, "_");
       const actual = workspaceRole(role);
       const isHr = actual === "hr";
-      const isHead = !!user.is_head_of_department || role === "department_head";
-      if (actual !== body.dataset.expectedRole) {
+      const isPersonalView = body.dataset.personalView === "true";
+      const isHrPersonalView = isHr && body.dataset.expectedRole === "employee" && isPersonalView;
+      const isHead = !!user.is_head_of_department;
+      const isProjectManager = !!user.is_project_manager;
+      if (actual !== body.dataset.expectedRole && !isHrPersonalView) {
+        window.location.assign(destinationFor(user) || body.dataset.loginUrl);
+        return false;
+      }
+      if (isHr && body.dataset.expectedRole === "employee" && !isPersonalView) {
         window.location.assign(destinationFor(user) || body.dataset.loginUrl);
         return false;
       }
       const home = document.querySelector("[data-role-home]");
-      if (home) home.href = destinationFor(user) || body.dataset.loginUrl;
-      document.querySelectorAll("[data-role-nav-for]").forEach((group) => {
-        group.hidden = group.dataset.roleNavFor !== actual;
-      });
+      if (home) {
+        home.href = isHrPersonalView
+          ? `${body.dataset.employeeDashboardUrl}?mode=personal`
+          : destinationFor(user) || body.dataset.loginUrl;
+      }
       const chip = document.querySelector(".role-chip");
-      if (chip) chip.textContent = isHr ? (user.is_supervisor ? "HR supervisor" : "HR workspace") : (isHead ? "Department head" : "Employee workspace");
-      const updateNavLocation = () => document.querySelectorAll(".role-nav-group:not([hidden]) a").forEach((link) => {
-        const href = link.getAttribute("href") || "";
-        const active = href.startsWith("#") && href.slice(1) === window.location.hash.slice(1);
-        if (active) link.setAttribute("aria-current", "location");
-        else link.removeAttribute("aria-current");
+      if (chip) {
+        const capabilities = [
+          isHead ? "Department head" : "",
+          isProjectManager ? "Project manager" : "",
+        ].filter(Boolean);
+        if (isHrPersonalView) chip.textContent = "Personal employee view";
+        else if (isHr) chip.textContent = user.is_supervisor ? "HR supervisor" : "HR dashboard";
+        else chip.textContent = capabilities.join(" · ") || "Employee";
+      }
+      const switcherMode = isHrPersonalView ? "personal" : "hr";
+      document.querySelectorAll("[data-workspace-switches]").forEach((switcher) => {
+        const visible = isHr && switcher.dataset.workspaceSwitches === switcherMode;
+        switcher.hidden = !visible;
+        const select = switcher.querySelector("[data-workspace-switch]");
+        if (!select) return;
+        select.value = isHrPersonalView ? "/employee/dashboard?mode=personal" : "/hr/dashboard";
+        if (select.dataset.bound === "true") return;
+        select.dataset.bound = "true";
+        select.addEventListener("change", () => {
+          if (select.value) window.location.assign(select.value);
+        });
       });
-      updateNavLocation();
-      window.addEventListener("hashchange", updateNavLocation);
+      const roleNav = document.querySelector("[data-role-nav]");
+      if (roleNav) {
+        const updateNavLocation = () => {
+          const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+          roleNav.querySelectorAll("a").forEach((link) => {
+            const target = new URL(link.href, window.location.href);
+            const active = target.pathname.replace(/\/+$/, "") === currentPath;
+            if (active) link.setAttribute("aria-current", "location");
+            else link.removeAttribute("aria-current");
+          });
+        };
+        updateNavLocation();
+        window.addEventListener("hashchange", updateNavLocation);
+      }
       return true;
     } catch (error) {
       if (error.status === 401) return false;

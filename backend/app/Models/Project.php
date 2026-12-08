@@ -16,6 +16,7 @@ class Project extends Model
     public function departments() { return $this->belongsToMany(Department::class, 'project_departments'); }
     public function members()     { return $this->belongsToMany(User::class, 'project_members'); }
     public function tasks()       { return $this->hasMany(Task::class); }
+    public function attachments() { return $this->hasMany(WorkAttachment::class); }
 
     // projects the user is allowed to see
     public function scopeVisibleTo($query, User $user)
@@ -36,7 +37,7 @@ class Project extends Model
     {
         if ($user->isHrOrAbove()) return true;
 
-        return $this->departments()
+        return $this->lead_id === $user->id || $this->departments()
             ->whereIn('departments.id', $user->headedDepartments()->pluck('id'))
             ->exists();
     }

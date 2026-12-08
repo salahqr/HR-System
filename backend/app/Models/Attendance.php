@@ -5,7 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-class Attendance extends Model {
+class Attendance extends Model
+{
     use HasUuids;
 
     protected $table = 'attendance';
@@ -23,13 +24,21 @@ class Attendance extends Model {
         'break_minutes',
     ];
 
-    protected $casts = [
-        'date' => 'date',
-        'come_in' => 'datetime',
-        'get_out' => 'datetime',
-    ];
 
-    public function user() {
+    protected function casts(): array
+    {
+        return [
+            'date' => 'date',
+            'come_in' => 'datetime',
+            'get_out' => 'datetime',
+            'last_scan_at' => 'datetime',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ];
+    }
+
+    public function user()
+    {
         return $this->belongsTo(User::class);
     }
 }

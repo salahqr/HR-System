@@ -33,6 +33,11 @@
     const confirmResetFaceButton = root.querySelector("[data-confirm-reset-face]");
     const resetFaceFeedback = root.querySelector("[data-reset-face-dialog-feedback]");
     const resetFaceEmployee = root.querySelector("[data-reset-face-employee]");
+    const passwordResetButton = root.querySelector("[data-send-password-reset]");
+    const passwordResetDialog = root.querySelector("[data-password-reset-dialog]");
+    const confirmPasswordResetButton = root.querySelector("[data-confirm-password-reset]");
+    const passwordResetFeedback = root.querySelector("[data-password-reset-dialog-feedback]");
+    const passwordResetEmployee = root.querySelector("[data-password-reset-employee]");
 
     let person = null;
     let selectedAttendance = null;
@@ -40,6 +45,7 @@
     let leavePage = 1;
     let profileSaving = false;
     let faceResetting = false;
+    let passwordResetting = false;
 
     function currentUser() {
         return window.TerviqSession && window.TerviqSession.user;
@@ -63,10 +69,14 @@
         return false;
     }
 
+
     function updateEditAvailability() {
-        if (!editButton) return;
-        editButton.hidden = !currentUserCanEdit();
-    }
+    if (!editButton) return;
+    editButton.hidden = !currentUserCanEdit();
+
+    const note = root.querySelector("[data-salary-note]");
+    if (note) note.hidden = !(currentUserCanEdit() && !isSelf(person));
+}
 
     function canManageFace() {
         const user = currentUser();
@@ -88,6 +98,25 @@
             !canManageFace() ||
             !person.face_enrolled_at ||
             faceResetting;
+    }
+
+    function canManagePassword() {
+        const user = currentUser();
+
+        return !!(
+            user &&
+            user.role === "admin" &&
+            person &&
+            String(user.id) !== String(person.id) &&
+            person.role !== "admin" &&
+            !person.archived_at
+        );
+    }
+
+    function updatePasswordResetAvailability() {
+        if (!passwordResetButton) return;
+        passwordResetButton.hidden = !canManagePassword();
+        passwordResetButton.disabled = !canManagePassword() || passwordResetting;
     }
 
     function updateEditRoleFields() {
@@ -639,6 +668,7 @@
             }
 
             updateFaceResetAvailability();
+            updatePasswordResetAvailability();
 
             updateOverviewSummary(null);
             loadAttendance();
@@ -1141,6 +1171,59 @@
         }
     }
 
+    function openPasswordResetDialog() {
+        if (!person || !canManagePassword() || passwordResetting) return;
+
+        passwordResetFeedback.textContent = "";
+        passwordResetFeedback.removeAttribute("role");
+        passwordResetEmployee.textContent = person.name || "this employee";
+        confirmPasswordResetButton.hidden = false;
+        confirmPasswordResetButton.disabled = false;
+        confirmPasswordResetButton.textContent = "Send reset email";
+        passwordResetDialog.querySelectorAll("[data-close-password-reset]").forEach((button) => {
+            button.disabled = false;
+        });
+        passwordResetDialog.showModal();
+    }
+
+    async function confirmPasswordReset() {
+        if (!person || !canManagePassword() || passwordResetting) return;
+
+        passwordResetting = true;
+        passwordResetFeedback.textContent = "";
+        passwordResetFeedback.removeAttribute("role");
+        ui.setBusy(confirmPasswordResetButton, true, "Sending…");
+        passwordResetDialog.querySelectorAll("[data-close-password-reset]").forEach((button) => {
+            button.disabled = true;
+        });
+        updatePasswordResetAvailability();
+
+        try {
+            const result = await api.request(
+                `/users/${encodeURIComponent(userId)}/password-reset-email`,
+                { method: "POST" }
+            );
+            passwordResetFeedback.textContent =
+                (result && result.message) || "Password reset instructions were emailed.";
+            passwordResetFeedback.setAttribute("role", "status");
+            confirmPasswordResetButton.hidden = true;
+            passwordResetDialog.querySelectorAll("[data-close-password-reset]").forEach((button) => {
+                button.disabled = false;
+                if (!button.classList.contains("icon-button")) button.textContent = "Close";
+            });
+        } catch (error) {
+            passwordResetFeedback.textContent = ui.explainError(error);
+            passwordResetFeedback.setAttribute("role", "alert");
+            passwordResetDialog.querySelectorAll("[data-close-password-reset]").forEach((button) => {
+                button.disabled = false;
+            });
+        } finally {
+            passwordResetting = false;
+            ui.setBusy(confirmPasswordResetButton, false);
+            updatePasswordResetAvailability();
+        }
+    }
+
     /* =========================================
        EVENT LISTENERS
     ========================================= */
@@ -1219,6 +1302,20 @@
             }
         });
     });
+
+    if (passwordResetButton) {
+        passwordResetButton.addEventListener("click", openPasswordResetDialog);
+    }
+    if (confirmPasswordResetButton) {
+        confirmPasswordResetButton.addEventListener("click", confirmPasswordReset);
+    }
+    if (passwordResetDialog) {
+        passwordResetDialog.querySelectorAll("[data-close-password-reset]").forEach((button) => {
+            button.addEventListener("click", () => {
+                if (!passwordResetting) passwordResetDialog.close();
+            });
+        });
+    }
 
     /* =========================================
        SAVE EMPLOYEE PROFILE

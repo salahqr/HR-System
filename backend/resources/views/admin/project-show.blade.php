@@ -1,5 +1,5 @@
 @extends('layouts.adminlayout')
-@section('title', 'Project details | TERVIQ')
+@section('title', 'Project details | PresenceHR')
 @section('page-title', 'Project details')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin/project-common.css') }}">
@@ -32,6 +32,20 @@
       <div class="project-members" data-project-members></div>
     </section>
   </div>
+  <section class="panel content-card project-attachments" aria-labelledby="project-files-title">
+    <div class="content-card-heading">
+      <div><h2 id="project-files-title">Project files</h2><p>Shared files and images for this project.</p></div>
+      <label class="attachment-picker" data-project-attachment-picker hidden>
+        <span>Attach files</span>
+        <small>Up to 10 MB each</small>
+        <input type="file" data-project-attachment-input multiple
+               accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+               aria-label="Choose files to attach to the project">
+      </label>
+    </div>
+    <div data-project-attachments></div>
+    <p class="attachment-status" data-project-attachments-status role="status" hidden></p>
+  </section>
   <section class="panel content-card project-tasks">
     <div class="content-card-heading"><div><h2>Tasks</h2><p>Assign work to active project members.</p></div><button class="button" type="button" data-create-task>New task</button></div>
     <div data-project-tasks></div>
@@ -64,6 +78,23 @@
           <div class="form-grid">
             <label class="field"><span class="field-label">Assignee</span><select class="control" name="assignee_id" required></select><small class="field-help">Only active project members are listed.</small></label>
             <label class="field"><span class="field-label">Due date <em class="optional">Optional</em></span><input class="control" name="due_date" type="date"></label>
+          </div>
+        </section>
+
+        <section class="form-section" data-task-create-files-section>
+          <h3 class="form-section-title"><span>3</span> Files</h3>
+          <div class="attachment-section">
+            <div class="attachment-section-heading">
+              <div><h3>Task attachments</h3><p>Selected files upload after the task is saved.</p></div>
+              <label class="attachment-picker">
+                <span>Choose files</span>
+                <small>Up to 10 MB each</small>
+                <input type="file" name="task_attachments" data-task-create-files multiple
+                       accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                       aria-label="Choose task attachments">
+              </label>
+            </div>
+            <div data-task-create-pending></div>
           </div>
         </section>
 

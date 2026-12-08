@@ -1,5 +1,5 @@
 @extends('layouts.adminlayout')
-@section('title', 'Warnings and strikes | TERVIQ')
+@section('title', 'Warnings and strikes | PresenceHR')
 @section('page-title', 'Warnings & strikes')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin/discipline.css') }}">
@@ -7,7 +7,7 @@
 @section('content')
 <section data-discipline-page>
   <div class="page-heading"><div><h1>Warnings &amp; strikes</h1><p>Document discipline actions and keep their status clear.</p></div><button type="button" class="button" data-open-discipline>Create record</button></div>
-  <div class="notice" role="note"><span class="notice-icon" aria-hidden="true">i</span><span>This is not payroll. TERVIQ does not calculate or execute deductions. Strike amounts are only recorded when supported by the API. Warnings and strikes can be created or revoked; editing requires an update route that the API does not currently provide.</span></div>
+  <div class="notice" role="note"><span class="notice-icon" aria-hidden="true">i</span><span>This is not payroll. PresenceHR does not calculate or execute deductions. Strike amounts are only recorded when supported by the API. Warnings and strikes can be created or revoked; editing requires an update route that the API does not currently provide.</span></div>
   <section class="page-insights" data-admin-insights="discipline" aria-label="Active discipline statistics"><div class="page-insights-loading">Loading live workspace statistics…</div></section>
   <section class="panel content-card">
     <div class="discipline-controls">

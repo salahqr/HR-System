@@ -14,4 +14,5 @@ class Task extends Model
 
     public function project()  { return $this->belongsTo(Project::class); }
     public function assignee() { return $this->belongsTo(User::class, 'assignee_id'); }
+    public function attachments() { return $this->hasMany(WorkAttachment::class); }
 }

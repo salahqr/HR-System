@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AccountNotificationService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\JsonResponse;
@@ -12,7 +13,6 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Tymon\JWTAuth\JWTGuard;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Throwable;
 class AuthController extends Controller
 {
@@ -78,7 +78,10 @@ class AuthController extends Controller
 
 
 
-    public function forgotPassword(Request $request) {
+    public function forgotPassword(
+        Request $request,
+        AccountNotificationService $notifications
+    ): JsonResponse {
         $request->validate([
             'email' => 'required|email',
         ]);
@@ -91,6 +94,51 @@ class AuthController extends Controller
             ], 404);
         }
 
+        $emailSent = $this->issuePasswordResetCode($user, $notifications);
+
+        if (!$emailSent) {
+            return response()->json([
+                'message' => 'Email delivery is not configured. Contact your TERVIQ administrator.',
+                'email_sent' => false,
+            ], 503);
+        }
+
+        return response()->json([
+            'message' => 'A password reset code was sent to your work email.',
+            'email_sent' => true,
+        ], 200);
+    }
+
+    public function sendAdminPasswordReset(
+        Request $request,
+        User $user,
+        AccountNotificationService $notifications
+    ): JsonResponse {
+        abort_if(
+            $user->id === $request->user()->id || $user->role === 'admin' || $user->archived_at,
+            403,
+            'This account cannot be reset from the employee profile.'
+        );
+
+        $emailSent = $this->issuePasswordResetCode($user, $notifications);
+
+        if (!$emailSent) {
+            return response()->json([
+                'message' => 'The reset email could not be delivered. Configure the app mailer and try again.',
+                'email_sent' => false,
+            ], 503);
+        }
+
+        return response()->json([
+            'message' => 'Password reset instructions were emailed to the employee.',
+            'email_sent' => true,
+        ]);
+    }
+
+    private function issuePasswordResetCode(
+        User $user,
+        AccountNotificationService $notifications
+    ): bool {
         $characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         $code = '';
 
@@ -103,23 +151,19 @@ class AuthController extends Controller
             Hash::make($code),
             now()->addMinutes(5)
         );
-    
 
-        Mail::html(
-            "
-            <h2>Password Reset</h2>
-            <h1>{$code}</h1>
-            <p>Your code expires in 5 minutes.</p>
-            ",
-            function ($message) use ($user) {
-                $message->to($user->email)
-                        ->subject('code for Password Reset');
-            }
-        );
+        $resetUrl = route('terviq.password.reset', [
+            'code' => $code,
+            'email' => $user->email,
+        ]);
 
-        return response()->json([
-            'message' => 'code sent to your email'
-        ], 200);
+        if ($notifications->sendPasswordResetCode($user, $code, $resetUrl)) {
+            return true;
+        }
+
+        Cache::forget('password_reset_' . $user->id);
+
+        return false;
     }
  public function resetPassword(Request $request) {
     $request->validate([
@@ -195,6 +239,8 @@ public function me(): JsonResponse
             'is_supervisor' => (bool) $user->is_supervisor,
             'is_head_of_department' => $user->headedDepartments()->exists(),
             'headed_department_ids' => $user->headedDepartments()->pluck('id')->all(),
+            'is_project_manager' => $user->ledProjects()->exists(),
+            'face_enrolled_at' => $user->face_enrolled_at,
             'must_change_password' => (bool) $user->must_change_password,
         ]
     ]);

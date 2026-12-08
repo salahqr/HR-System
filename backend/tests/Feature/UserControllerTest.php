@@ -20,8 +20,8 @@ use Tymon\JWTAuth\Facades\JWTAuth;
  *  - User::factory() and Department::factory() must exist
  *    (add `use HasFactory;` to the models and create the factories)
  *
- * Tests marked "KNOWN BUG" describe the rules you decided, but the current
- * controller does not follow them yet. They are expected to fail until fixed.
+ * Role capability and self-service rules are enforced by the API, independently
+ * of which workspace layout is currently selected.
  */
 class UserControllerTest extends TestCase
 {
@@ -305,17 +305,19 @@ private function actAs(User $user): static
         $this->assertDatabaseMissing('users', ['email' => 'new.person@example.com']);
     }
 
-    public function test_normal_hr_and_employee_cannot_create_users(): void
+    public function test_normal_hr_can_create_employee_but_employee_cannot_create_users(): void
     {
         $this->actAs($this->hr())
             ->postJson(self::BASE, $this->payload())
-            ->assertForbidden();
+            ->assertCreated()
+            ->assertJsonPath('user.role', 'employee');
 
         $this->actAs($this->employee())
-            ->postJson(self::BASE, $this->payload())
+            ->postJson(self::BASE, $this->payload(['email' => 'blocked.person@example.com']))
             ->assertForbidden();
 
-        $this->assertDatabaseMissing('users', ['email' => 'new.person@example.com']);
+        $this->assertDatabaseHas('users', ['email' => 'new.person@example.com', 'role' => 'employee']);
+        $this->assertDatabaseMissing('users', ['email' => 'blocked.person@example.com']);
     }
 
     public function test_created_password_is_hashed(): void
@@ -420,19 +422,19 @@ private function actAs(User $user): static
             ->assertUnprocessable();
     }
 
-    public function test_department_head_on_create_must_be_hr(): void
+    public function test_department_head_on_create_can_be_an_employee(): void
     {
         $dept = $this->department();
 
-        $this->actAs($this->admin())
+        $response = $this->actAs($this->admin())
             ->postJson(self::BASE, $this->payload([
                 'role' => 'employee',
                 'department_id' => $dept->id,
                 'is_head_of_department' => true,
             ]))
-            ->assertUnprocessable();
+            ->assertCreated();
 
-        $this->assertNull($dept->fresh()->head_id);
+        $this->assertSame($response->json('user.id'), $dept->fresh()->head_id);
     }
 
     /* ------------------------------------------------------------------
@@ -589,14 +591,12 @@ private function actAs(User $user): static
         $admin = $this->admin(['salary' => 1000, 'job_title' => 'Boss']);
 
         $this->actAs($admin)
-            ->putJson(self::BASE . '/' . $admin->id, [
-                'phone' => '0791111111',
-                'address' => 'New address',
-                'salary' => 99999,
-                'role' => 'employee',
-                'job_title' => 'King',
-            ])
+            ->putJson(self::BASE . '/' . $admin->id, ['phone' => '0791111111', 'address' => 'New address'])
             ->assertOk();
+
+        $this->actAs($admin)
+            ->putJson(self::BASE . '/' . $admin->id, ['salary' => 99999, 'role' => 'employee', 'job_title' => 'King'])
+            ->assertForbidden();
 
         $fresh = $admin->fresh();
         $this->assertSame('0791111111', $fresh->phone);
@@ -633,31 +633,28 @@ private function actAs(User $user): static
 
         $this->actAs($supervisor)
             ->putJson(self::BASE . '/' . $employee->id, ['name' => 'Ok', 'role' => 'admin'])
-            ->assertOk();
+            ->assertForbidden();
         $this->assertSame('employee', $employee->fresh()->role);
+        $this->assertNotSame('Ok', $employee->fresh()->name);
 
         $this->actAs($supervisor)
             ->putJson(self::BASE . '/' . $hr->id, ['name' => 'Ok', 'is_supervisor' => true])
-            ->assertOk();
+            ->assertForbidden();
         $this->assertFalse((bool) $hr->fresh()->is_supervisor);
+        $this->assertNotSame('Ok', $hr->fresh()->name);
     }
 
-    /**
-     * KNOWN BUG: a supervisor editing himself currently gets the full HR field
-     * list. Your rule says: own account = personal fields only.
-     */
     public function test_supervisor_editing_himself_only_changes_personal_fields(): void
     {
         $supervisor = $this->supervisor(['salary' => 1000, 'job_title' => 'HR Lead']);
 
         $this->actAs($supervisor)
-            ->putJson(self::BASE . '/' . $supervisor->id, [
-                'phone' => '0792222222',
-                'salary' => 99999,
-                'job_title' => 'King',
-                'is_active' => false,
-            ])
+            ->putJson(self::BASE . '/' . $supervisor->id, ['phone' => '0792222222'])
             ->assertOk();
+
+        $this->actAs($supervisor)
+            ->putJson(self::BASE . '/' . $supervisor->id, ['salary' => 99999, 'job_title' => 'King', 'is_active' => false])
+            ->assertForbidden();
 
         $fresh = $supervisor->fresh();
         $this->assertSame('0792222222', $fresh->phone);
@@ -690,9 +687,10 @@ private function actAs(User $user): static
 
         $this->actAs($this->hr())
             ->putJson(self::BASE . '/' . $target->id, ['name' => 'Ok', 'role' => 'admin'])
-            ->assertOk();
+            ->assertForbidden();
 
         $this->assertSame('employee', $target->fresh()->role);
+        $this->assertNotSame('Ok', $target->fresh()->name);
     }
 
     public function test_normal_hr_cannot_edit_hr_or_admin(): void
@@ -708,17 +706,17 @@ private function actAs(User $user): static
         }
     }
 
-    /**
-     * KNOWN BUG: a normal HR user editing himself gets 403 because the target
-     * role is "hr", not "employee". Your rule says he may edit his own personal fields.
-     */
     public function test_normal_hr_can_edit_his_own_personal_fields_only(): void
     {
         $normalHr = $this->hr(['salary' => 1000]);
 
         $this->actAs($normalHr)
-            ->putJson(self::BASE . '/' . $normalHr->id, ['phone' => '0793333333', 'salary' => 99999])
+            ->putJson(self::BASE . '/' . $normalHr->id, ['phone' => '0793333333'])
             ->assertOk();
+
+        $this->actAs($normalHr)
+            ->putJson(self::BASE . '/' . $normalHr->id, ['salary' => 99999])
+            ->assertForbidden();
 
         $fresh = $normalHr->fresh();
         $this->assertSame('0793333333', $fresh->phone);
@@ -760,7 +758,7 @@ private function actAs(User $user): static
         // Only forbidden fields: nothing valid is left, so the request is rejected.
         $this->actAs($me)
             ->putJson(self::BASE . '/' . $me->id, ['salary' => 99999, 'role' => 'admin'])
-            ->assertUnprocessable();
+            ->assertForbidden();
 
         $fresh = $me->fresh();
         $this->assertEquals(1000, $fresh->salary);
@@ -799,13 +797,15 @@ private function actAs(User $user): static
             ->assertUnprocessable()->assertJsonValidationErrors(['hire_date']);
     }
 
-    public function test_user_can_keep_his_own_email_when_updating(): void
+    public function test_employee_cannot_update_own_email(): void
     {
         $me = $this->employee(['email' => 'keep@example.com']);
+        $originalPhone = $me->phone;
 
         $this->actAs($me)
             ->putJson(self::BASE . '/' . $me->id, ['email' => 'keep@example.com', 'phone' => '0795555555'])
-            ->assertOk();
+            ->assertForbidden();
+        $this->assertSame($originalPhone, $me->fresh()->phone);
     }
 
     public function test_update_returns_404_for_unknown_user(): void
@@ -855,16 +855,16 @@ private function actAs(User $user): static
         $this->assertSame($hr->id, $dept->fresh()->head_id);
     }
 
-    public function test_only_hr_can_be_head(): void
+    public function test_employee_can_be_head_of_department(): void
     {
         $dept = $this->department();
         $employee = $this->employee(['department_id' => $dept->id]);
 
         $this->actAs($this->admin())
             ->putJson(self::BASE . '/' . $employee->id, ['is_head_of_department' => true])
-            ->assertUnprocessable();
+            ->assertOk();
 
-        $this->assertNull($dept->fresh()->head_id);
+        $this->assertSame($employee->id, $dept->fresh()->head_id);
     }
 
     public function test_archived_user_cannot_be_made_head(): void
@@ -908,7 +908,7 @@ private function actAs(User $user): static
         $this->assertNull($dept->fresh()->head_id);
     }
 
-    public function test_changing_department_removes_old_head_assignment(): void
+    public function test_changing_department_keeps_independent_head_assignment(): void
     {
         $old = $this->department();
         $new = $this->department();
@@ -919,7 +919,7 @@ private function actAs(User $user): static
             ->putJson(self::BASE . '/' . $hr->id, ['department_id' => $new->id])
             ->assertOk();
 
-        $this->assertNull($old->fresh()->head_id);
+        $this->assertSame($hr->id, $old->fresh()->head_id);
         $this->assertNull($new->fresh()->head_id);
     }
 
@@ -936,7 +936,7 @@ private function actAs(User $user): static
         $this->assertNull($dept->fresh()->head_id);
     }
 
-    public function test_changing_role_away_from_hr_removes_head_assignment(): void
+    public function test_changing_role_keeps_independent_head_assignment(): void
     {
         $dept = $this->department();
         $hr = $this->hr(['department_id' => $dept->id]);
@@ -946,7 +946,7 @@ private function actAs(User $user): static
             ->putJson(self::BASE . '/' . $hr->id, ['role' => 'employee'])
             ->assertOk();
 
-        $this->assertNull($dept->fresh()->head_id);
+        $this->assertSame($hr->id, $dept->fresh()->head_id);
     }
 
     public function test_making_head_of_new_department_clears_previous_one(): void
@@ -981,7 +981,6 @@ private function actAs(User $user): static
         ];
     }
 
-    // KNOWN BUG for "normal hr" (403) and "supervisor hr" (full edit).
     #[DataProvider('everyActor')]
     public function test_every_role_can_update_own_phone_and_address(string $role, bool $supervisor): void
     {
@@ -994,7 +993,6 @@ private function actAs(User $user): static
         $this->assertSame('0796666666', $me->fresh()->phone);
     }
 
-    // KNOWN BUG for "normal hr" (403) and "supervisor hr" (salary changes).
     #[DataProvider('everyActor')]
     public function test_no_role_can_change_own_salary(string $role, bool $supervisor): void
     {

@@ -630,7 +630,7 @@
 
         if (createButton) {
             createButton.hidden =
-                !current || current.role !== "admin";
+                !current || !["admin", "hr"].includes(current.role);
         }
 
         table.replaceChildren(
@@ -938,5 +938,17 @@
     ========================================= */
 
     load();
+
+    const requestedCreate = new URLSearchParams(window.location.search).get("create") === "1";
+    if (requestedCreate && createButton) {
+        Promise.resolve(window.TerviqSessionReady).then((ready) => {
+            const current = window.TerviqSession && window.TerviqSession.user;
+            if (ready === false || !current || !["admin", "hr"].includes(current.role)) return;
+            createButton.click();
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.delete("create");
+            window.history.replaceState({}, "", nextUrl);
+        });
+    }
 
 })();

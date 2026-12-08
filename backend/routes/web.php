@@ -14,8 +14,10 @@ Route::name('terviq.')->group(function () {
     });
 
     Route::prefix('employee')->name('employee.')->group(function () {
-        Route::view('/dashboard', 'employee.dashboard')->name('dashboard');
-    });
+    Route::view('/dashboard', 'employee.dashboard')->name('dashboard');
+    Route::view('/projects',  'employee.Projects')->name('projects');
+    Route::view('/profile',   'employee.Profile')->name('profile');
+});
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::view('/dashboard', 'admin.dashboard')->name('dashboard');

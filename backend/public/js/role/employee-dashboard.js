@@ -396,7 +396,7 @@
     const name = root.querySelector("[data-profile-name]");
     const meta = root.querySelector("[data-profile-meta]");
     const initials = root.querySelector("[data-profile-initials]");
-    name.textContent = current && current.name || "Your workspace";
+    name.textContent = current && current.name || "Your employee dashboard";
     meta.textContent = current && current.email || "Account identity confirmed";
     initials.textContent = ui.initials(current && current.name) || "ME";
     if (!current || !current.id) return;
@@ -404,9 +404,9 @@
       const result = await api.get(`/user/users/${encodeURIComponent(current.id)}`);
       const profile = result && (result.user || result);
       profileRecord = profile;
-      name.textContent = profile.name || current.name || "Your workspace";
+      name.textContent = profile.name || current.name || "Your employee dashboard";
       initials.textContent = ui.initials(profile.name || current.name) || "ME";
-      meta.textContent = [profile.email || current.email, profile.department_name || (profile.department && profile.department.name)].filter(Boolean).join(" · ") || "Your personal workspace";
+      meta.textContent = [profile.email || current.email, profile.department_name || (profile.department && profile.department.name)].filter(Boolean).join(" · ") || "Your personal employee view";
     } catch (error) {
       if (error.status === 403 || error.status === 404) meta.textContent = "Additional profile details are not available.";
       else meta.textContent = "Profile details could not be loaded.";
@@ -465,7 +465,7 @@
     [attendance, department, myProjects, myTasks, myLeave, warnings, strikes].forEach((container) => {
       message(container, "This account does not have the employee role.", "error");
     });
-    root.querySelector("[data-profile-name]").textContent = "Employee workspace only";
+    root.querySelector("[data-profile-name]").textContent = "Employee view only";
     root.querySelector("[data-profile-meta]").textContent = "This account does not have permission to view employee-specific records.";
     profileEditButton.hidden = true;
     root.querySelector("[data-leave-create]").hidden = true;
@@ -493,9 +493,9 @@
       loadPersonalRecords("/warnings/my", warnings, warningPager, warningPage, (next) => { warningPage = next; }, "warnings");
       loadPersonalRecords("/strikes/my", strikes, strikePager, strikePage, (next) => { strikePage = next; }, "strikes");
     } catch (error) {
-      const text = error.status === 403 ? "Your account does not have permission to use this employee workspace." : ui.explainError(error);
+      const text = error.status === 403 ? "Your account does not have permission to use the employee dashboard." : ui.explainError(error);
       [attendance, department, myProjects, myTasks, myLeave, warnings, strikes].forEach((container) => message(container, text, "error"));
-      root.querySelector("[data-profile-name]").textContent = "Workspace unavailable";
+      root.querySelector("[data-profile-name]").textContent = "Employee dashboard unavailable";
       root.querySelector("[data-profile-meta]").textContent = text;
     }
   }

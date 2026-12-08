@@ -1,5 +1,5 @@
 @extends('layouts.adminlayout')
-@section('title', 'Employees | TERVIQ')
+@section('title', 'Employees | PresenceHR')
 @section('page-title', 'Employees')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin/users.css') }}">

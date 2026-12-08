@@ -48,8 +48,8 @@
       ui.table(table, [
         { key: "user", label: "Employee", render: (row) => row.user && row.user.name },
         { key: "date", label: "Date", render: (row) => ui.formatDate(row.date) },
-        { key: "come_in", label: "Check in" },
-        { key: "get_out", label: "Check out" },
+        { key: "come_in", label: "Check in", render: (row) => formatDateTime(row.come_in) },
+        { key: "get_out", label: "Check out", render: (row) => formatDateTime(row.get_out) },
         { key: "break_minutes", label: "Break (min)" },
         { key: "status", label: "Status", render: (row) => ui.badge(row.status) },
         { key: "verification_method", label: "Method" },
@@ -60,6 +60,23 @@
       table.replaceChildren(ui.element("div", { className: "notice notice-error", role: "alert" }, ui.explainError(error)));
     }
   }
+
+  function formatDateTime(value) {
+  if (!value) return "—";
+
+  const date = new Date(value);
+
+  if (isNaN(date.getTime())) return "—";
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "2-digit",
+    day: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  }).format(date);
+}
 
   function openEdit(row, button) {
     if (button) ui.setBusy(button, true, "Loading…");

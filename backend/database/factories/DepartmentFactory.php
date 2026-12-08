@@ -27,7 +27,6 @@ class DepartmentFactory extends Factory
             'timezone' => 'Asia/Amman',
             'warnings_per_strike' => 3,
             'strike_amount' => 50.00,
-            'face_match_threshold' => 0.363,
             'archived_at' => null,
         ];
     }

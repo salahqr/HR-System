@@ -37,18 +37,32 @@ class ProjectController extends Controller
     }
 
     public function my(Request $request)
-    {
-        $id = $request->user()->id;
+{
+    $user = $request->user();
+    $headedDepartmentIds = $user->headedDepartments()->pluck('departments.id');
+    $projects = Project::whereNull('archived_at')
+            ->where(fn ($q) => $q->where('lead_id', $user->id)
+                ->orWhereHas('members', fn ($m) => $m->where('users.id', $user->id))
+                ->orWhereHas('departments', fn ($d) => $d->whereIn('departments.id', $headedDepartmentIds)))
+            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->when($request->boolean('active'), fn ($q) =>
+                $q->whereIn('status', ['not_started', 'in_progress']))
+            ->with(['lead:id,name', 'departments:id,name'])
+            ->withCount([
+                'tasks as tasks_total' => fn ($q) => $q->whereNull('archived_at'),
+                'tasks as tasks_done'  => fn ($q) => $q->whereNull('archived_at')->where('status', 'done'),
+            ])
+            ->latest()
+            ->paginate(20);
 
-        return response()->json(
-            Project::whereNull('archived_at')
-                ->where(fn ($q) => $q->where('lead_id', $id)
-                    ->orWhereHas('members', fn ($m) => $m->where('users.id', $id)))
-                ->with('lead:id,name')
-                ->latest()
-                ->paginate(20)
-        );
-    }
+    $projects->getCollection()->transform(function (Project $project) use ($user) {
+        $project->setAttribute('can_work', $project->canWork($user));
+        $project->setAttribute('can_manage', $project->canManage($user));
+        return $project;
+    });
+
+    return response()->json($projects);
+}
 
     public function show(Request $request, Project $project)
     {
@@ -58,8 +72,12 @@ class ProjectController extends Controller
             'lead:id,name',
             'departments:id,name',
             'members:id,name',
-            'tasks' => fn ($q) => $q->whereNull('archived_at')->with('assignee:id,name'),
+            'attachments.uploader:id,name',
+            'tasks' => fn ($q) => $q->whereNull('archived_at')
+                ->with(['assignee:id,name', 'attachments.uploader:id,name']),
         ]);
+        $project->setAttribute('can_work', $project->canWork($request->user()));
+        $project->setAttribute('can_manage', $project->canManage($request->user()));
 
         return response()->json($project);
     }
@@ -78,7 +96,20 @@ class ProjectController extends Controller
             'member_ids.*'     => ['uuid', 'exists:users,id'],
         ]);
 
-        $this->assertCanManageDepartments($request->user(), $data['department_ids']);
+        $user = $request->user();
+        $this->assertCanCreateProjectsInDepartments($user, $data['department_ids']);
+
+        $headedDepartments = $user->headedDepartments()->pluck('id');
+        $isCreatingOutsideHeadedDepartments = collect($data['department_ids'])
+            ->diff($headedDepartments)
+            ->isNotEmpty();
+        if (
+            !$user->isHrOrAbove() &&
+            $isCreatingOutsideHeadedDepartments &&
+            $data['lead_id'] !== $user->id
+        ) {
+            abort(403, 'Project managers must lead projects they create outside their own departments.');
+        }
 
         $memberIds = collect($data['member_ids'] ?? [])->push($data['lead_id'])->unique()->values();
         $this->assertInDepartments($memberIds, $data['department_ids']);
@@ -228,6 +259,33 @@ class ProjectController extends Controller
             $headed->isEmpty() || collect($deptIds)->diff($headed)->isNotEmpty(),
             403,
             'You can only manage projects of departments you head'
+        );
+    }
+
+    // HR+, department heads, and project leads may create projects only in departments they manage.
+    private function assertCanCreateProjectsInDepartments(User $user, array $deptIds): void
+    {
+        if ($user->isHrOrAbove()) {
+            return;
+        }
+
+        $headedDepartmentIds = $user->headedDepartments()->pluck('departments.id');
+        $ledProjectDepartmentIds = DB::table('project_departments')
+            ->join('projects', 'projects.id', '=', 'project_departments.project_id')
+            ->join('departments', 'departments.id', '=', 'project_departments.department_id')
+            ->where('projects.lead_id', $user->id)
+            ->whereNull('projects.archived_at')
+            ->whereNull('departments.archived_at')
+            ->pluck('departments.id');
+        $allowedDepartmentIds = $headedDepartmentIds
+            ->merge($ledProjectDepartmentIds)
+            ->unique();
+
+        abort_if(
+            $allowedDepartmentIds->isEmpty() ||
+            collect($deptIds)->diff($allowedDepartmentIds)->isNotEmpty(),
+            403,
+            'You can only create projects in departments you head or already manage.'
         );
     }
 

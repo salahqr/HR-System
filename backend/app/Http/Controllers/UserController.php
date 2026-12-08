@@ -92,10 +92,10 @@ class UserController extends Controller
                     ? ['admin', 'hr', 'employee']
                     : ['employee'];
 
-                if ($currentUser->is_supervisor) {
-                    $access['can_create'] = true;
-                    $access['creatable_roles'] = ['hr', 'employee'];
-                }
+                $access['can_create'] = true;
+                $access['creatable_roles'] = $currentUser->is_supervisor
+                    ? ['hr', 'employee']
+                    : ['employee'];
 
                 if ($target !== null) {
 
@@ -209,6 +209,8 @@ class UserController extends Controller
             // Department heads and project leads can search only within the
             // departments they lead/manage. They cannot edit user accounts.
             $users->whereIn('users.department_id', $projectDepartmentIds);
+        } elseif ($currentUser->role === 'hr' && !$currentUser->is_supervisor) {
+            $users->where('users.role', 'employee');
         } elseif (!$this->applyVisibility($users, $currentUser, $access)) {
             return response()->json([
                 'message' => 'Unauthorized.',
@@ -252,6 +254,7 @@ class UserController extends Controller
                 'users.archived_at',
                 'users.is_supervisor',
             ])
+            ->withExists(['headedDepartments', 'ledProjects'])
             ->latest('users.created_at');
 
         return response()->json(
@@ -374,6 +377,10 @@ class UserController extends Controller
         $user->setAttribute(
             'is_head_of_department',
             $user->headedDepartments()->exists()
+        );
+        $user->setAttribute(
+            'is_project_manager',
+            $user->ledProjects()->exists()
         );
 
         return response()->json([

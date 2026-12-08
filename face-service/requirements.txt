@@ -1,4 +1,7 @@
 fastapi
 uvicorn
-opencv-contrib-python
+opencv-contrib-python-headless
+numpy
+mysql-connector-python
 httpx
+python-dotenv

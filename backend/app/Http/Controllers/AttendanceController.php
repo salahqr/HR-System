@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Department;
 use App\Models\User;
+use App\Services\AccountNotificationService;
+use App\Services\FaceRecognitionService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,7 +50,7 @@ class AttendanceController extends Controller
         if ($current->role === 'hr' && !$current->is_supervisor) {
             return $query->where(function ($q) use ($current) {
                 $q->where('attendance.user_id', $current->id)
-                    ->orWhereHas('user', fn ($u) => $u->where('role', 'employee'));
+                    ->orWhereHas('user', fn($u) => $u->where('role', 'employee'));
             });
         }
 
@@ -88,14 +90,16 @@ class AttendanceController extends Controller
         $this->applyScope($query, $request->user());
 
         $attendances = $query
-            ->when($validated['userId'] ?? null, fn ($q, $id) => $q->where('attendance.user_id', $id))
-            ->when($validated['name'] ?? null, fn ($q, $name) =>
-                $q->whereHas('user', fn ($u) => $u->where('name', 'LIKE', "%{$name}%"))
+            ->when($validated['userId'] ?? null, fn($q, $id) => $q->where('attendance.user_id', $id))
+            ->when(
+                $validated['name'] ?? null,
+                fn($q, $name) =>
+                $q->whereHas('user', fn($u) => $u->where('name', 'LIKE', "%{$name}%"))
             )
-            ->when($validated['date'] ?? null, fn ($q, $date) => $q->whereDate('attendance.date', $date))
-            ->when($validated['from'] ?? null, fn ($q, $from) => $q->whereDate('attendance.date', '>=', $from))
-            ->when($validated['to'] ?? null, fn ($q, $to) => $q->whereDate('attendance.date', '<=', $to))
-            ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('attendance.status', $status))
+            ->when($validated['date'] ?? null, fn($q, $date) => $q->whereDate('attendance.date', $date))
+            ->when($validated['from'] ?? null, fn($q, $from) => $q->whereDate('attendance.date', '>=', $from))
+            ->when($validated['to'] ?? null, fn($q, $to) => $q->whereDate('attendance.date', '<=', $to))
+            ->when($validated['status'] ?? null, fn($q, $status) => $q->where('attendance.status', $status))
             ->orderByDesc('attendance.date')
             ->paginate($validated['per_page'] ?? 10)
             ->withQueryString();
@@ -134,7 +138,7 @@ class AttendanceController extends Controller
         // Calculate duration in PHP so this endpoint works on both SQLite
         // development databases and MySQL production databases.
         $span = (int) $timeRows->sum(
-            fn (Attendance $row) => max(0, $row->come_in->diffInMinutes($row->get_out))
+            fn(Attendance $row) => max(0, $row->come_in->diffInMinutes($row->get_out))
         );
         $breaks = (int) $timeRows->sum('break_minutes');
 
@@ -170,8 +174,11 @@ class AttendanceController extends Controller
     /* Face recognition                                                    */
     /* ------------------------------------------------------------------ */
 
-    public function enrollFace(Request $request, User $user): JsonResponse
-    {
+    public function enrollFace(
+        Request $request,
+        User $user,
+        FaceRecognitionService $faceRecognition
+    ): JsonResponse {
         $current = $request->user();
 
         if (!($current->id === $user->id || $this->canManage($current, $user))) {
@@ -182,48 +189,151 @@ class AttendanceController extends Controller
             return response()->json(['message' => 'An archived user cannot be enrolled.'], 422);
         }
 
-        // Without these two settings the request below would crash with a 500.
-        if (!config('services.face.url') || !config('services.face.secret')) {
+        if ($user->face_enrolled_at !== null) {
+            return response()->json([
+                'message' => 'Face attendance is already enrolled. Ask an administrator to reset it before enrolling again.',
+            ], 409);
+        }
+
+        $validated = $request->validate([
+            'frames' => ['required', 'array', 'size:5'],
+            'frames.*' => [
+                'required',
+                'string',
+                'max:1400000',
+                'regex:/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/',
+            ],
+        ]);
+
+        if (!config('services.face.url') || !config('services.face.token')) {
             return response()->json(['message' => 'The face recognition service is not configured.'], 503);
         }
 
         try {
             $response = Http::timeout(10)
-                ->withHeaders(['X-Face-Secret' => config('services.face.secret')])
-                ->post(config('services.face.url') . '/enroll', ['user_id' => $user->id]);
+                ->withHeaders(['X-Face-Secret' => config('services.face.token')])
+                ->post(rtrim(config('services.face.url'), '/') . '/enroll', [
+                    'user_id' => $user->id,
+                    'frames' => $validated['frames'],
+                ]);
         } catch (ConnectionException $e) {
             return response()->json(['message' => 'The face recognition service is not reachable.'], 503);
         }
 
         if (!$response->successful()) {
             return response()->json([
-                'message' => $response->json('message') ?? 'Could not start enrollment.',
-            ], 422);
+                'message' => $response->json('detail') ?? $response->json('message') ?? 'Could not complete face enrollment.',
+            ], $response->status() >= 500 ? 503 : 422);
         }
 
-        return response()->json(['message' => 'Enrollment started.'], 202);
+        // Python no longer calls back. Laravel marks the enrollment itself.
+        $faceRecognition->process([
+            'status' => 'enrolled',
+            'user_id' => $user->id,
+        ]);
+
+        return response()->json([
+            'message' => 'Face enrollment completed.',
+            'status' => 'enrolled',
+        ]);
+    }
+
+    public function scanPublic(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'frames' => ['required', 'array', 'size:5'],
+            'frames.*' => [
+                'required',
+                'string',
+                'max:1400000',
+                'regex:/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/',
+            ],
+        ]);
+
+        if (!config('services.face.url') || !config('services.face.token')) {
+            return response()->json([
+                'message' => 'Face attendance is not configured. Please sign in with your work account.',
+            ], 503);
+        }
+
+        try {
+            $response = Http::connectTimeout(5)
+                ->timeout(90)
+                ->withHeaders([
+                    'X-Face-Secret' => config('services.face.token'),
+                ])
+                ->post(rtrim(config('services.face.url'), '/') . '/recognize', [
+                    'frames' => $validated['frames'],
+                ]);
+        } catch (ConnectionException $e) {
+            return response()->json([
+                'message' => 'The face attendance service is not reachable. Please use password sign-in.',
+            ], 503);
+        }
+
+        if (!$response->successful()) {
+            return response()->json([
+                'message' => $response->json('detail') ?? $response->json('message') ?? 'The face scan could not be completed.',
+            ], $response->status() >= 500 ? 503 : 422);
+        }
+
+        $result = $response->json();
+        if (($result['status'] ?? null) !== 'recognized') {
+            return response()->json([
+                'status' => $result['status'] ?? 'not_recognized',
+                'message' => 'We could not match that face to an enrolled employee. Please try again or sign in with your work account.',
+            ]);
+        }
+
+        // Python only identifies the person. Laravel records the attendance itself.
+        $attendance = $this->recordScan($result['user_id'], $result['recognized_at'] ?? null);
+        $action = (string) ($attendance['result'] ?? '');
+        $message = match (true) {
+            $action === 'check_in' => 'Check-in recorded for today.',
+            $action === 'check_out' => 'Check-out recorded for today.',
+            $action === 'back_from_break' => 'Break return recorded for today.',
+            str_starts_with($action, 'ignored') => 'No attendance change was made. ' . trim(substr($action, strlen('ignored:'))),
+            default => 'Attendance scan processed.',
+        };
+
+        return response()->json([
+            'status' => 'recognized',
+            'name' => $attendance['user']['name'] ?? null,
+            'result' => $action ?: null,
+            'message' => $message,
+        ]);
     }
 
     public function recognize(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'user_id' => ['required', 'uuid'],
+            'recognized_at' => ['sometimes', 'date'],
         ]);
 
-        $user = User::with('department')->find($validated['user_id']);
+        return response()->json(
+            $this->recordScan($validated['user_id'], $validated['recognized_at'] ?? null)
+        );
+    }
+
+    private function recordScan(string $userId, ?string $recognizedAt): array
+    {
+        $user = User::with('department')->find($userId);
 
         if (!$user || $user->archived_at !== null || !$user->department) {
-            return response()->json(['result' => 'ignored', 'reason' => 'unknown, archived or no department']);
+            return ['result' => 'ignored: unknown, archived or no department'];
         }
 
         $department = $user->department;
-        $now = Carbon::now('UTC');
+        $now = $recognizedAt
+            ? Carbon::parse($recognizedAt)->utc()
+            : Carbon::now('UTC');
         $local = $now->copy()->setTimezone($department->timezone);
 
         $workingDays = array_map('strtolower', (array) ($department->working_days ?? []));
 
         if (!in_array(strtolower($local->format('D')), $workingDays, true)) {
-            return response()->json(['result' => 'ignored', 'reason' => 'not a working day']);
+            return ['result' => 'ignored: not a working day'];
         }
 
         $result = DB::transaction(function () use ($user, $department, $now, $local) {
@@ -242,23 +352,21 @@ class AttendanceController extends Controller
                 return 'ignored: user is on leave';
             }
 
-            // Same person seen again within a minute: ignore.
-            if (
-                $attendance->last_scan_at &&
-                abs($attendance->last_scan_at->diffInSeconds($now)) < 60
-            ) {
-                return 'ignored: duplicate scan';
+            if ($attendance->last_scan_at !== null) {
+                $lastScan = Carbon::parse($attendance->last_scan_at);
+
+                if (abs($lastScan->diffInSeconds($now)) < 60) {
+                    return 'ignored: duplicate scan';
+                }
             }
 
             if ($attendance->come_in === null) {
                 $attendance->come_in = $now;
                 $attendance->status = $this->statusForCheckIn($department, $now);
                 $action = 'check_in';
-
             } elseif ($attendance->get_out === null) {
                 $attendance->get_out = $now;
                 $action = 'check_out';
-
             } else {
                 // Was out, seen again: the gap is a break.
                 $attendance->break_minutes = (int) $attendance->break_minutes
@@ -274,10 +382,15 @@ class AttendanceController extends Controller
             return $action;
         });
 
-        return response()->json([
+        logger()->info('Face attendance recognition completed', [
+            'user_id' => $user->id,
+            'result' => $result,
+        ]);
+
+        return [
             'result' => $result,
             'user' => ['id' => $user->id, 'name' => $user->name],
-        ]);
+        ];
     }
 
     /* ------------------------------------------------------------------ */
@@ -315,7 +428,7 @@ class AttendanceController extends Controller
         $rowDate = $attendance->date->toDateString();
 
         // Times are sent in the department's local time (or with an offset) and saved in UTC.
-        $parse = fn ($value) => $value ? Carbon::parse($value, $tz)->utc() : null;
+        $parse = fn($value) => $value ? Carbon::parse($value, $tz)->utc() : null;
 
         $comeIn = array_key_exists('come_in', $validated) ? $parse($validated['come_in']) : $attendance->come_in;
         $getOut = array_key_exists('get_out', $validated) ? $parse($validated['get_out']) : $attendance->get_out;
@@ -371,30 +484,48 @@ class AttendanceController extends Controller
         ]);
     }
 
+    public function resetFaceEnrollment(
+        Request $request,
+        string $userId,
+        FaceRecognitionService $faceRecognition,
+        AccountNotificationService $notifications
+    ): JsonResponse {
+        $actor = $request->user();
 
-    public function resetFaceEnrollment(Request $request, string $userId)
-{
-    $actor = $request->user();
+        abort_unless(
+            in_array($actor->role, ['admin', 'hr'], true),
+            403,
+            'You are not authorized to reset face enrollment.'
+        );
 
-    // Only Admin and HR can reset employee face enrollment.
-    abort_unless(
-        in_array($actor->role, ['admin', 'hr']),
-        403,
-        'You are not authorized to reset face enrollment.'
-    );
+        $user = User::findOrFail($userId);
+        abort_if($user->archived_at !== null, 422, 'Archived profiles cannot be reset.');
 
-    $user = User::findOrFail($userId);
+        if (!$faceRecognition->deleteEnrollment($user->id)) {
+            return response()->json([
+                'message' => 'The face service could not remove this enrollment. No account status was changed.',
+            ], 503);
+        }
 
-    $user->face_enrolled_at = null;
-    $user->save();
+        $user->forceFill(['face_enrolled_at' => null])->save();
 
-    return response()->json([
-        'success' => true,
-        'message' => 'Face enrollment has been reset successfully.',
-        'data' => [
-            'user_id' => $user->id,
-            'face_enrolled_at' => $user->face_enrolled_at,
-        ],
-    ]);
-}
+        $profileUrl = match ($user->role) {
+            'admin' => route('terviq.admin.users.show', ['id' => $user->id]),
+            'hr' => route('terviq.employee.profile', ['mode' => 'personal']),
+            default => route('terviq.employee.profile'),
+        };
+        $emailSent = $notifications->sendFaceEnrollmentReset($user, $profileUrl);
+
+        return response()->json([
+            'success' => true,
+            'email_sent' => $emailSent,
+            'message' => $emailSent
+                ? 'Face enrollment was removed and the employee was emailed a link to enroll again.'
+                : 'Face enrollment was removed, but email delivery is not configured. Contact the employee so they can enroll again.',
+            'data' => [
+                'user_id' => $user->id,
+                'face_enrolled_at' => $user->face_enrolled_at,
+            ],
+        ]);
+    }
 }

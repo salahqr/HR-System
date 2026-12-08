@@ -1,5 +1,5 @@
 @extends('layouts.adminlayout')
-@section('title', 'Leave requests | TERVIQ')
+@section('title', 'Leave requests | PresenceHR')
 @section('page-title', 'Leave requests')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin/leave-requests.css') }}">

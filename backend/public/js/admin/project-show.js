@@ -4,15 +4,48 @@
   if (!root) return;
   const api = window.TerviqApi;
   const ui = window.TerviqUI;
+  const Attach = window.TerviqAttachmentUI;
   const projectId = root.dataset.projectId;
   const errorNote = root.querySelector("[data-project-error]");
   const taskDialog = root.querySelector("[data-task-dialog]");
   const taskForm = root.querySelector("[data-task-form]");
   const memberDialog = root.querySelector("[data-member-dialog]");
   const memberForm = root.querySelector("[data-member-form]");
+  const projectAttachmentPicker = root.querySelector("[data-project-attachment-picker]");
+  const projectAttachmentInput = root.querySelector("[data-project-attachment-input]");
+  const projectAttachments = root.querySelector("[data-project-attachments]");
+  const projectAttachmentStatus = root.querySelector("[data-project-attachments-status]");
+  const taskCreateFilesSection = root.querySelector("[data-task-create-files-section]");
+  const taskCreateFiles = root.querySelector("[data-task-create-files]");
+  const taskCreatePending = root.querySelector("[data-task-create-pending]");
   let project = null;
   let directoryUsers = null;
   let taskEditing = null;
+
+  function returnedRecord(response, key) {
+    return response && (
+      response[key] ||
+      (response.data && (response.data[key] || response.data)) ||
+      response
+    );
+  }
+
+  function returnedId(record, key) {
+    return record && (record.id || record[`${key}_id`]);
+  }
+
+  function uploadAttachment(path, file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    return api.post(path, formData);
+  }
+
+  function setAttachmentStatus(message, isError) {
+    projectAttachmentStatus.textContent = message || "";
+    projectAttachmentStatus.hidden = !message;
+    projectAttachmentStatus.classList.toggle("is-error", Boolean(isError));
+    projectAttachmentStatus.classList.toggle("is-success", Boolean(message) && !isError);
+  }
 
   function actorRole() {
     return String(((window.TerviqSession && window.TerviqSession.user) || {}).role || "").toLowerCase();
@@ -97,6 +130,68 @@
     });
   }
 
+  async function removeAttachment(kind, parentId, item, button) {
+    button.disabled = true;
+    try {
+      await api.request(`/${kind}/${encodeURIComponent(parentId)}/attachments/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      ui.notify("File removed.");
+      await loadProject();
+    } catch (error) {
+      button.disabled = false;
+      showError(error);
+    }
+  }
+
+  function renderProjectAttachments() {
+    const canChange = canWork() && !projectLocked();
+    projectAttachmentPicker.hidden = !canChange;
+    Attach.renderList(projectAttachments, project.attachments || [], {
+      canRemove: canWork(),
+      onRemove: (item, button) => removeAttachment("projects", project.id, item, button)
+    });
+  }
+
+  function renderTaskAttachments(task) {
+    const cell = ui.element("div", { className: "attachment-table-cell" });
+    const list = ui.element("div", {});
+    Attach.renderList(list, task.attachments || [], {
+      emptyText: "No files",
+      canRemove: (item) => {
+        const current = actor();
+        return canWork() ||
+          (!projectLocked() && (
+            !!(current && String(item.uploaded_by) === String(current.id)) ||
+            !!(current && String(task.assignee_id) === String(current.id))
+          ));
+      },
+      onRemove: (item, button) => removeAttachment("tasks", task.id, item, button)
+    });
+    cell.append(list);
+    const canUpload = !projectLocked() && (
+      canWork() ||
+      !!(actor() && String(task.assignee_id) === String(actor().id))
+    );
+    if (canUpload) {
+      const picker = Attach.createPicker("Attach files", true);
+      picker.input.addEventListener("change", async () => {
+        const files = Array.from(picker.input.files || []);
+        picker.input.value = "";
+        if (!files.length) return;
+        const outcome = await Attach.uploadFiles(files, (file) =>
+          uploadAttachment(`/tasks/${encodeURIComponent(task.id)}/attachments`, file)
+        );
+        if (outcome.failed.length) {
+          ui.notify(`Task saved, but ${outcome.failed.length} attachment${outcome.failed.length === 1 ? "" : "s"} failed: ${Attach.failureSummary(outcome.failed)}. The task was not created again.`, true);
+        } else {
+          ui.notify(`${outcome.uploaded.length} ${outcome.uploaded.length === 1 ? "file" : "files"} attached to the task.`);
+        }
+        await loadProject();
+      });
+      cell.append(picker.label);
+    }
+    return cell;
+  }
+
   function renderTasks() {
     const container = root.querySelector("[data-project-tasks]");
     const tasks = project.tasks || [];
@@ -124,6 +219,7 @@
           return select;
         }
       },
+      { key: "attachments", label: "Files", render: (task) => renderTaskAttachments(task) },
       {
         key: "actions",
         label: "Actions",
@@ -168,6 +264,7 @@
       textFact("Record", isArchived ? "Archived" : "Active")
     );
     renderMembers();
+    renderProjectAttachments();
     renderTasks();
   }
 
@@ -227,6 +324,8 @@
     taskEditing = task || null;
     taskForm.reset();
     taskForm.querySelector("[data-task-feedback]").textContent = "";
+    taskCreateFilesSection.hidden = Boolean(taskEditing) || !canWork();
+    Attach.renderPending(taskCreatePending, []);
     root.querySelector("[data-task-dialog-title]").textContent = taskEditing ? "Edit task" : "New task";
     root.querySelector("[data-task-submit-label]").textContent = taskEditing ? "Save task" : "Create task";
     const assigneeSelect = taskForm.elements.assignee_id;
@@ -357,12 +456,37 @@
       due_date: taskForm.elements.due_date.value || null
     };
     const button = taskForm.querySelector('button[type="submit"]');
+    const selectedFiles = taskEditing ? [] : Array.from(taskCreateFiles.files || []);
+    const validation = Attach.validateFiles(selectedFiles);
+    if (validation.failed.length) {
+      taskForm.querySelector("[data-task-feedback]").textContent = Attach.failureSummary(validation.failed);
+      taskForm.querySelector("[data-task-feedback]").setAttribute("role", "alert");
+      return;
+    }
+    taskForm.querySelector("[data-task-feedback]").textContent = "";
     ui.setBusy(button, true, taskEditing ? "Saving…" : "Creating…");
     try {
+      let createdTask = null;
       if (taskEditing) await api.put(`/tasks/${encodeURIComponent(taskEditing.id)}`, body);
-      else await api.post(`/projects/${encodeURIComponent(projectId)}/tasks`, body);
+      else {
+        const response = await api.post(`/projects/${encodeURIComponent(projectId)}/tasks`, body);
+        createdTask = returnedRecord(response, "task");
+      }
+      let partialMessage = "";
+      const createdTaskId = returnedId(createdTask, "task");
+      if (selectedFiles.length && createdTaskId) {
+        const outcome = await Attach.uploadFiles(selectedFiles, (file) =>
+          uploadAttachment(`/tasks/${encodeURIComponent(createdTaskId)}/attachments`, file)
+        );
+        if (outcome.failed.length) {
+          partialMessage = `Task created, but ${outcome.failed.length} attachment${outcome.failed.length === 1 ? "" : "s"} failed: ${Attach.failureSummary(outcome.failed)}. The task was not created again; add the remaining files from the task row.`;
+        }
+      } else if (selectedFiles.length) {
+        partialMessage = "Task created, but files could not be attached because the API did not return the task ID. The task was not created again; use its Attach files control after refreshing.";
+      }
       taskDialog.close();
-      ui.notify(taskEditing ? "Task updated." : "Task created.");
+      if (partialMessage) ui.notify(partialMessage, true);
+      else ui.notify(taskEditing ? "Task updated." : (selectedFiles.length ? "Task created with files." : "Task created."));
       taskEditing = null;
       await loadProject();
     } catch (error) {
@@ -373,6 +497,23 @@
       ui.setBusy(button, false);
     }
   });
+
+  projectAttachmentInput.addEventListener("change", async () => {
+    const files = Array.from(projectAttachmentInput.files || []);
+    projectAttachmentInput.value = "";
+    if (!files.length) return;
+    setAttachmentStatus("Uploading selected files…", false);
+    const outcome = await Attach.uploadFiles(files, (file) =>
+      uploadAttachment(`/projects/${encodeURIComponent(projectId)}/attachments`, file)
+    );
+    await loadProject();
+    if (outcome.failed.length) {
+      setAttachmentStatus(`${outcome.failed.length} file${outcome.failed.length === 1 ? "" : "s"} did not upload: ${Attach.failureSummary(outcome.failed)}. You can select them again.`, true);
+    } else {
+      setAttachmentStatus(`${outcome.uploaded.length} ${outcome.uploaded.length === 1 ? "file" : "files"} uploaded.`, false);
+    }
+  });
+  taskCreateFiles.addEventListener("change", () => Attach.renderPending(taskCreatePending, taskCreateFiles.files));
 
   loadProject();
 })();

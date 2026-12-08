@@ -36,7 +36,8 @@ return [
     ],
 
     'face' => [
-        'url' => env('FACE_SERVICE_URL', 'http://127.0.0.1:8001'),
+        'url' => env('FACE_SERVICE_URL', 'http://127.0.0.1:8008'),
+        'token' => env('FACE_SERVICE_TOKEN'),
         'secret' => env('FACERECOGNITION_WEBHOOK_SECRET'),
     ],
 ];
