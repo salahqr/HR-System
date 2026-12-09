@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light">
 
   <title>@yield('title', config('app.name', 'PresenceHR').' Admin')</title>
+<link rel="icon" type="image/svg+xml" href="{{ asset('images/logo.svg') }}?v=2">
 
   <link rel="stylesheet" href="{{ asset('css/index.css') }}">
   <link rel="stylesheet" href="{{ asset('css/shared.css') }}">
