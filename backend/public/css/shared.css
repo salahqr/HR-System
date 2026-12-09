@@ -131,6 +131,94 @@ dialog :where(input, select, textarea) { color-scheme: light; }
   .table-shell { border-radius: var(--radius); }
   .data-table { min-width: 620px; }
   .data-table th, .data-table td { padding: 10px 12px; }
+  .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-tools { gap: 12px; }
+}
+@media (max-width: 600px) {
+  :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; }
+  .dialog-header, .dialog-body, .dialog-footer { padding-inline: 16px; }
+  .dialog-footer { flex-wrap: wrap; }
+  .dialog-footer .button { flex: 1 1 120px; }
+}
+@media (max-width: 680px) {
+  .table-wrap:has(> .data-table[data-responsive-cards]) {
+    overflow: visible;
+  }
+  .table-wrap .data-table[data-responsive-cards] {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    table-layout: auto;
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .table-wrap .data-table[data-responsive-cards] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .table-wrap .data-table[data-responsive-cards] tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .table-wrap .data-table[data-responsive-cards] tbody tr {
+    display: grid;
+    min-width: 0;
+    padding: 4px 13px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .045);
+  }
+  .table-wrap .data-table[data-responsive-cards] tbody td {
+    display: grid;
+    grid-template-columns: minmax(82px, .72fr) minmax(0, 1.28fr);
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+    padding: 9px 0;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
+    text-align: start;
+    white-space: normal;
+    font-size: 13px;
+  }
+  .table-wrap .data-table[data-responsive-cards] tbody td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: .045em;
+    line-height: 1.45;
+    text-transform: uppercase;
+  }
+  .table-wrap .data-table[data-responsive-cards] tbody td:last-child {
+    border-bottom: 0;
+  }
+  .table-wrap .data-table[data-responsive-cards] tbody td > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .table-wrap .data-table[data-responsive-cards] :where(button, .button, .icon-action) {
+    min-height: 38px;
+    white-space: normal;
+  }
+}
+@media (max-width: 390px) {
+  .table-wrap .data-table[data-responsive-cards] tbody tr {
+    padding-inline: 10px;
+  }
+  .table-wrap .data-table[data-responsive-cards] tbody td {
+    grid-template-columns: minmax(72px, .65fr) minmax(0, 1.35fr);
+    gap: 8px;
+    font-size: 12px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   :where(button, .button, .icon-button, .icon-action):active:not(:disabled) { transform: none; }

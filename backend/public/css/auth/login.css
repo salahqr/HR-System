@@ -276,11 +276,21 @@ html, body { height: 100%; }
 
 /* phones / narrow: single column, left panel shrinks to just the brand */
 @media (max-width: 760px) {
-  .auth-page { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .auth-side { height: auto; padding: 16px 20px 0; background: transparent; color: inherit; }
+  .auth-page {
+    height: auto;
+    min-height: 100svh;
+    min-height: 100dvh;
+    overflow: visible;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .auth-side { height: auto; min-height: 0; padding: 16px 20px 0; background: transparent; color: inherit; }
   .auth-side .brand-lockup { color: var(--sidebar); }
   .auth-story, .auth-foot, .auth-side::before, .auth-side::after { display: none; }
-  .auth-main { height: auto; min-height: 0; align-items: center; padding: 12px 14px 16px; }
+  .auth-main { height: auto; min-height: 0; align-items: start; justify-items: center; padding: 12px 14px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .auth-card { width: min(100%, 480px); }
+  .auth-form input { font-size: 16px; }
+  .view-switch, .face-scan-action { min-height: 46px; }
 }
 
 /* ==========================================================================
@@ -341,4 +351,9 @@ html, body { height: 100%; }
 }
 @media (max-width: 760px) {
   .auth-features { display: none; }
+}
+
+@media (max-height: 640px) and (min-width: 761px) {
+  .auth-page { height: auto; min-height: 100dvh; overflow-y: auto; }
+  .auth-side, .auth-main { height: auto; min-height: 100dvh; }
 }

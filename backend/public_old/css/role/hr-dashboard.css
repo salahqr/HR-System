@@ -1,0 +1,243 @@
+/* ==========================================================================
+   HR dashboard
+   ========================================================================== */
+.role-dashboard[data-hr-dashboard] {
+    --hr-ring: color-mix(in srgb, var(--border) 80%, transparent);
+    --hr-late-chart: #D9A441;
+    --hr-shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 14px rgba(16, 24, 40, .05);
+    display: grid;
+    gap: 14px;
+}
+.admin-content > .role-dashboard[data-hr-dashboard] { width: min(100%, 1360px); margin-inline: auto; }
+.role-dashboard [hidden] { display: none !important; }
+
+/* ---------- Header ---------- */
+.hr-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 20px;
+    padding: 14px 18px;
+    border: 1px solid var(--hr-ring);
+    border-radius: 14px;
+    background: radial-gradient(90% 200% at 0% 0%, var(--landing-teal-wash) 0%, transparent 60%), var(--bg);
+    box-shadow: var(--hr-shadow);
+}
+.hr-hero h1 { margin: 0; font-size: 20px; letter-spacing: -.03em; }
+.hr-hero p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.hr-hero-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.hr-hero-actions .button { min-height: 34px; padding-inline: 12px; border-radius: 9px; font-size: 12.5px; font-weight: 700; }
+
+/* ---------- KPIs ---------- */
+.hr-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.hr-kpi {
+    position: relative;
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px 12px 16px;
+    overflow: hidden;
+    border: 1px solid var(--hr-ring);
+    border-radius: 12px;
+    background: var(--bg);
+    box-shadow: var(--hr-shadow);
+}
+.hr-kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--primary); }
+.hr-kpi.is-good::before { background: var(--present); }
+.hr-kpi.is-warn::before { background: var(--hr-late-chart); }
+.hr-kpi.is-bad::before  { background: var(--absent); }
+.hr-kpi-label { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.hr-kpi-value { font-size: 28px; font-weight: 800; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+
+/* ---------- Today + trend ---------- */
+.hr-today [data-body] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; }
+.hr-today [data-body] > .loading-state,
+.hr-today [data-body] > .notice { grid-column: 1 / -1; }
+
+.hr-card-box {
+    min-width: 0;
+    padding: 16px 18px;
+    border: 1px solid var(--hr-ring);
+    border-radius: 14px;
+    background: var(--bg);
+    box-shadow: var(--hr-shadow);
+}
+.hr-card-box h2 { margin: 0; font-size: 15px; }
+.hr-sub { margin: 2px 0 14px; color: var(--muted); font-size: 12px; }
+
+.hr-today-body { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 24px; }
+.hr-donut {
+    position: relative;
+    flex: none;
+    width: 150px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+}
+.hr-donut-center {
+    position: absolute;
+    inset: 17%;
+    display: grid;
+    place-content: center;
+    gap: 2px;
+    border-radius: 50%;
+    background: var(--bg);
+    text-align: center;
+}
+.hr-donut-center strong { font-size: 26px; line-height: 1; letter-spacing: -.04em; }
+.hr-donut-center span { color: var(--muted); font-size: 10.5px; }
+
+.hr-legend { flex: 1; display: grid; gap: 8px; min-width: 150px; margin: 0; padding: 0; list-style: none; }
+.hr-legend li { display: grid; grid-template-columns: 1fr auto 38px; align-items: center; gap: 8px; font-size: 13px; }
+.hr-legend li span { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+.hr-legend li span::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.hr-legend li small { color: var(--muted); font-size: 11.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.hr-legend .key-present span::before { background: var(--present); }
+.hr-legend .key-late span::before    { background: var(--hr-late-chart); }
+.hr-legend .key-leave span::before   { background: var(--info); }
+.hr-legend .key-absent span::before  { background: var(--absent); }
+
+/* ---------- Trend chart ---------- */
+.seg-present { background: var(--present); }
+.seg-late    { background: var(--hr-late-chart); }
+.seg-absent  { background: var(--absent); }
+
+.hr-chart { --chart-h: 150px; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
+.hr-chart-axis {
+    display: flex; flex-direction: column; justify-content: space-between;
+    height: var(--chart-h); color: var(--muted); font-size: 10px; line-height: 1;
+    text-align: right; font-variant-numeric: tabular-nums;
+}
+.hr-chart-plot { position: relative; overflow-x: auto; }
+.hr-chart-grid {
+    position: absolute; inset: 0 0 auto 0; display: flex; flex-direction: column;
+    justify-content: space-between; height: var(--chart-h); pointer-events: none;
+}
+.hr-chart-grid i { display: block; border-top: 1px dashed var(--border); }
+.hr-chart-cols { position: relative; display: flex; gap: 8px; min-width: max-content; width: 100%; }
+.hr-chart-col { flex: 1 0 34px; display: grid; gap: 6px; justify-items: center; }
+.hr-chart-bar {
+    display: flex; flex-direction: column-reverse; width: min(100%, 34px);
+    height: var(--chart-h); overflow: hidden; border-radius: 7px 7px 0 0;
+}
+.hr-chart-bar .seg { display: block; width: 100%; min-height: 2px; }
+.hr-chart-bar:hover .seg { opacity: .85; }
+.hr-chart-label { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.hr-trend-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; color: var(--muted); font-size: 11.5px; }
+.hr-trend-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.hr-trend-legend span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+.hr-trend-legend .key-present::before { background: var(--present); }
+.hr-trend-legend .key-late::before    { background: var(--hr-late-chart); }
+.hr-trend-legend .key-absent::before  { background: var(--absent); }
+
+/* ---------- Tabbed panel ---------- */
+.role-dashboard .hr-panel {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--hr-ring);
+    border-radius: 14px;
+    background: var(--bg);
+    box-shadow: var(--hr-shadow);
+}
+.hr-tablist { display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.hr-tablist button {
+    position: relative; padding: 13px 14px; border: 0; background: transparent;
+    color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.hr-tablist button:hover { color: var(--text); }
+.hr-tablist button.is-active { color: var(--primary); }
+.hr-tablist button.is-active::after {
+    content: ""; position: absolute; inset: auto 12px -1px; height: 2px; border-radius: 2px; background: var(--primary);
+}
+.hr-tablist button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: 8px; }
+
+.hr-scroll { max-height: 360px; padding: 14px 16px; overflow: auto; }
+.hr-scroll-flush { padding: 0; }
+.hr-search { padding: 12px 16px 0; }
+.hr-search .control { width: 100%; min-height: 38px; border-radius: 10px; }
+.hr-panel .pagination { padding: 8px 16px; border-top: 1px solid var(--border); }
+.hr-panel-link {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 16px; border-top: 1px solid var(--border); background: var(--surface);
+    color: var(--primary); font-size: 12.5px; font-weight: 700; text-decoration: none;
+}
+.hr-panel-link::after { content: "\2192"; }
+.hr-panel-link:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* ---------- Table ---------- */
+.role-dashboard .data-table { width: 100%; min-width: 560px; border-collapse: collapse; }
+.role-dashboard .data-table th {
+    position: sticky; top: 0; padding: 9px 16px; background: var(--surface); color: var(--muted);
+    font-size: 11px; letter-spacing: .04em; text-align: left; text-transform: uppercase;
+}
+.role-dashboard .data-table td { padding: 10px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+.role-dashboard .data-table tbody tr:hover { background: var(--surface); }
+
+/* ---------- Lists / cards ---------- */
+.hr-list { display: grid; gap: 8px; }
+.hr-card { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.hr-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hr-row-between { justify-content: space-between; }
+.hr-stack { min-width: 0; }
+.hr-stack strong, .hr-stack small { display: block; }
+.hr-stack strong { font-size: 13.5px; }
+.hr-stack small { margin-top: 1px; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.hr-initials {
+    display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: 50%;
+    background: var(--landing-blue-wash); color: var(--primary); font-size: 11px; font-weight: 800;
+}
+.hr-department-count {
+    flex: none; padding: 3px 9px; border-radius: 999px; background: var(--info-bg);
+    color: var(--info); font-size: 11.5px; font-weight: 600;
+}
+.hr-person-card { color: inherit; text-decoration: none; transition: border-color .15s, background .15s; }
+.hr-person-card:hover { border-color: var(--accent); background: var(--surface); }
+.hr-person-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.hr-chevron { flex: none; width: 7px; height: 7px; border-top: 2px solid var(--muted); border-right: 2px solid var(--muted); transform: rotate(45deg); }
+
+/* ---------- Warnings & strikes ---------- */
+.button-danger {
+    padding: 0 14px; border: 1px solid color-mix(in srgb, var(--absent) 35%, var(--bg)); border-radius: 10px;
+    background: var(--absent-bg); color: var(--absent); font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.button-danger:hover:not(:disabled) { background: var(--absent); color: #fff; }
+.button-danger:disabled { opacity: .6; cursor: default; }
+.hr-discipline-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.hr-discipline-summary > div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.hr-discipline-summary > div:last-child { background: color-mix(in srgb, var(--absent-bg) 55%, var(--bg)); }
+.hr-discipline-summary strong { font-size: 22px; line-height: 1.1; }
+.hr-discipline-summary > div:last-child strong { color: var(--absent); }
+.hr-discipline-summary span { color: var(--muted); font-size: 11.5px; }
+.hr-record-list { display: grid; gap: 8px; }
+.hr-record-item { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.hr-record-item.is-warning { background: var(--surface); }
+.hr-record-item.is-strike { background: color-mix(in srgb, var(--absent-bg) 45%, var(--bg)); }
+.hr-record-item .hr-row-between { flex-wrap: wrap; gap: .6rem; }
+.hr-record-reason { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.hr-revoke { min-height: 30px !important; padding: 0 12px !important; font-size: 12px !important; white-space: nowrap; }
+.hr-revoke-row { display: flex; gap: 6px; }
+.hr-revoke-form { display: grid; gap: .5rem; width: min(28rem, 100%); }
+.hr-revoke-form textarea { width: 100%; min-height: 5rem; padding: .6rem; resize: vertical; }
+
+/* ---------- States ---------- */
+.hr-panel .loading-state, .hr-today .loading-state { display: grid; min-height: 90px; place-items: center; color: var(--muted); font-size: 13px; }
+.hr-panel .empty-state { padding: 18px 10px; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted); font-size: 13px; text-align: center; }
+.hr-panel .empty-state strong { display: block; margin-bottom: 2px; color: var(--text); }
+.hr-panel .empty-state p { margin: 0; }
+.hr-panel .notice, .hr-today .notice { margin: 0; padding: 12px; border-radius: 10px; font-size: 13px; }
+.hr-retry { margin-top: 8px; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) { .hr-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px)  { .hr-today [data-body] { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+    .hr-hero { padding: 12px; }
+    .hr-hero-actions { width: 100%; }
+    .hr-hero-actions .button { flex: 1 1 auto; justify-content: center; }
+    .hr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .hr-kpi-value { font-size: 24px; }
+    .hr-today-body { justify-content: center; }
+    .hr-scroll { padding-inline: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hr-person-card { transition: none; }
+}

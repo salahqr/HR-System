@@ -216,14 +216,14 @@
 
 @media (max-width: 700px) {
   .emp-page { gap: var(--space-3); }
-  .emp-hero { align-items: flex-start; flex-direction: column; padding: 18px; }
+  .emp-hero { align-items: stretch; flex-direction: column; padding: 16px; }
 
   .emp-toolbar { align-items: stretch; flex-direction: column; gap: 0; border-bottom: 0; }
   .emp-tabs { flex: 1 1 auto; width: 100%; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
   .emp-tabs::-webkit-scrollbar { display: none; }
-  .emp-tab { flex: 1 1 0; justify-content: center; padding: 12px 6px; }
+  .emp-tab { min-height: 44px; flex: 0 0 auto; justify-content: center; padding: 12px 10px; white-space: nowrap; }
   .emp-management-actions { align-self: stretch; flex-wrap: wrap; width: 100%; justify-content: flex-start; margin-left: 0; padding-block: var(--space-2) 0; }
-  .emp-action { flex: 1 1 150px; }
+  .emp-action { min-height: 44px; flex: 1 1 150px; }
 
   .emp-cards, .emp-grid-3, .emp-grid-2, .emp-details { grid-template-columns: 1fr; }
   .emp-card { min-height: 0; }
@@ -238,6 +238,20 @@
   .emp-dialog form, .emp-manage { padding: 18px; }
   .emp-face-panel { grid-column: auto; }
   .emp-task-files .attachment-section-heading, .emp-upload-section .attachment-section-heading { align-items: stretch; flex-direction: column; }
+  .emp-filter .control { min-width: min(100%, 220px); }
+  .emp-subtabs { width: 100%; }
+  .emp-subtab { min-height: 42px; flex: 1 0 auto; }
+}
+
+@media (max-width: 430px) {
+  .emp-panel { padding: 14px; }
+  .emp-tabs { justify-content: flex-start; }
+  .emp-tab { padding-inline: 9px; font-size: 12px; }
+  .emp-dialog { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: 92dvh; }
+  .emp-dialog form { max-height: 92dvh; padding: 15px; }
+  .emp-dialog-head { position: sticky; top: 0; z-index: 1; }
+  .emp-dialog :where(input, select, textarea) { min-width: 0; }
+  .emp-actions .button { flex: 1 1 130px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1011,17 +1011,97 @@ footer .wrap {
     .sticky {
         position: static;
     }
-    nav {
+    #hd {
+        height: auto;
+        min-height: 72px;
+    }
+    #hd .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+        gap: 7px 12px;
+        width: min(1160px, 100% - 32px);
+        padding-block: 8px;
+    }
+    #hd nav {
+        display: flex;
+        grid-column: 1 / -1;
+        grid-row: 2;
+        width: 100%;
+        gap: clamp(12px, 2.4vw, 20px);
+        overflow-x: auto;
+        padding: 2px 2px 6px;
+        scrollbar-width: none;
+    }
+    #hd nav::-webkit-scrollbar {
         display: none;
+    }
+    #hd nav a {
+        flex: 0 0 auto;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+    #hd .logo {
+        font-size: 1.05rem;
+    }
+    #hd > .wrap > .btn {
+        justify-self: end;
     }
     .hero {
         min-height: auto;
+        padding-top: clamp(112px, 15vh, 132px);
     }
 }
 @media (max-width: 600px) {
+    #hd .wrap {
+        width: min(1160px, 100% - 24px);
+        gap: 6px 8px;
+    }
+    #hd nav {
+        gap: clamp(6px, 2vw, 9px);
+        margin-inline: -1px;
+        scrollbar-width: thin;
+    }
+    #hd nav a {
+        font-size: 12px;
+    }
+    #hd nav::-webkit-scrollbar {
+        display: block;
+        height: 3px;
+    }
+    #hd nav::-webkit-scrollbar-thumb {
+        border-radius: 3px;
+        background: rgba(255, 255, 255, .42);
+    }
+    #hd .logo {
+        gap: 7px;
+        font-size: 15px;
+    }
+    #hd .logo i {
+        width: 29px;
+        height: 29px;
+    }
+    #hd > .wrap > .btn {
+        min-height: 38px;
+        padding-inline: 13px;
+    }
+    .hero .wrap {
+        gap: 30px;
+    }
     .feat,
     .roles {
         grid-template-columns: 1fr;
+    }
+    .stats,
+    .status {
+        grid-template-columns: 1fr 1fr;
+    }
+    .cta {
+        flex-wrap: wrap;
+    }
+    .cta .btn {
+        flex: 1 1 145px;
+        justify-content: center;
     }
 }
 @media (prefers-reduced-motion: reduce) {

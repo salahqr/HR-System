@@ -114,7 +114,7 @@
   .project-detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
-  [data-project-detail] > .page-heading { align-items: stretch; }
+  [data-project-detail] > .page-heading { align-items: stretch; flex-direction: column; }
   [data-project-detail] > .page-heading > .button { width: 100%; }
   .project-header-card { flex-direction: column; align-items: stretch; gap: 18px; }
   .project-actions { width: 100%; min-width: 0; justify-content: stretch; }

@@ -296,6 +296,9 @@
     const tableEl = element("table", {
       className: "data-table"
     });
+    if (!container.closest("[data-attendance-page]")) {
+      tableEl.dataset.responsiveCards = "true";
+    }
 
     const head = element("thead");
     const headRow = element("tr");
@@ -315,6 +318,9 @@
 
       columns.forEach((column) => {
         const cell = element("td");
+        if (column.label) {
+          cell.dataset.label = column.label;
+        }
         const value = column.render
           ? column.render(row)
           : row[column.key];

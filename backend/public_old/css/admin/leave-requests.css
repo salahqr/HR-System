@@ -1,0 +1,2 @@
+.leave-decision-form { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(220px, 2fr) auto; align-items: end; gap: 9px; }
+@media (max-width: 680px) { .leave-decision-form { grid-template-columns: 1fr; } }
