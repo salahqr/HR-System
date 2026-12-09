@@ -2,174 +2,176 @@
 
 See the design: [Figma Design](https://www.figma.com/design/wyiIVUoTmY8R55fSoChygr/HR-System?node-id=9-2&t=UXjg0oj7N6tUtkKv-1)
 
-**13 pages.** Popups handle the forms, and tabs hold related content. Nothing is deleted anywhere: every "delete" is an **Archive**, and archived items can be restored.
+Nothing is deleted anywhere: every "delete" is an **Archive**, and archived items can be restored.
 
 ---
 
-## 1. Landing & Authentication
+## 1. How the views are organized
 
-| # | Page | Who | What is in it |
-|---|------|-----|---------------|
-| 1 | **Landing** | Public | A simple info page: a headline, three short feature points (face attendance at the door, leave, projects), a Login button, and a footer. No sign-up. |
-| 2 | **Login** | Public | Email and password, and a "Forgot password?" link that opens a popup with an email field. The forced password change on first login is a popup. |
-| 3 | **Reset Password** | Public | Opened from the email link: new password and confirm password. An expired or used link shows a message and a link back to Login. |
+The pages live in folders. Admin and HR share the `admin` folder, so one page is built once and shows different content depending on who opens it. Employees have their own small folder, and department heads and project leads use the same employee pages with extra things shown.
 
----
+| Folder           | Pages                                                                                                                           | Used by                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `auth`           | `login`, `forgot`, `reset-password`                                                                                             | Public                                                                     |
+| `errors`         | `404`                                                                                                                           | Everyone                                                                   |
+| `emp`            | `dashboard`, `profile`, `projects`                                                                                              | Every employee, including department heads and project leads               |
+| `hr`             | `dashboard`                                                                                                                     | HR and HR supervisor                                                       |
+| `admin`          | `dashboard`                                                                                                                     | Admin                                                                      |
+| `admin` (shared) | `users`, `person-create`, `user-profile`, `attendance`, `department`, `discipline`, `leave-request`, `projects`, `project-show` | Admin, HR, and HR supervisor. The content changes by role (see section 4). |
 
-## 2. Personal Pages
-
-| # | Page | Who | What is in it |
-|---|------|-----|---------------|
-| 4 | **Dashboard** | Everyone | View only: tiles and charts. **Employee:** today's result (Present or Late, with the time), leave balances, warnings and strikes, and my projects. **HR:** Present, Late, and Absent today, requests waiting, face not enrolled, and overdue projects. **Admin:** HR users' stats (active HR users, face not enrolled, open strikes). |
-| 5 | **Profile** | Everyone | My full information. I edit only phone, address, password, and face enrollment (first time: consent, camera capture, and whether it succeeded). Everything else is locked. This is the same page as **Person Details**, opened for myself, with the tabs Info, Salary and Warnings and strikes (view only), Leave (with a **Request leave** popup), and Attendance. The Admin has no face, so the Admin edits only the password. |
+Rule: one page per job. The page never copies itself per role. The role decides which rows, buttons, and tabs appear, and the server enforces it too.
 
 ---
 
-## 3. Projects
+## 2. Landing & Authentication
 
-| # | Page | Who | What is in it |
-|---|------|-----|---------------|
-| 6 | **Projects** | Everyone | **Employee:** sees their projects. **Department head:** sees their department's projects and has a **New project** button. **HR:** sees all projects with department and status filters, and can create, edit, and archive. Each project shows a progress bar and an overdue flag. |
-| 7 | **Project Details** | Anyone who can see the project | Tabs: **Tasks** (add, edit, archive, change status), **Members** (add and remove, Lead badge), and **Activity**. Progress and the overdue flag are shown at the top. **Edit project** opens in a side drawer. **Archive** is in the "..." menu and asks for confirmation. |
-
----
-
-## 4. People & Departments
-
-| # | Page | Who | What is in it |
-|---|------|-----|---------------|
-| 8 | **People** | Admin, HR | The **Admin** sees HR users. **HR** sees employees. Stats cards, search by name or email, a status filter (Active or Archived), 10 per page, and a Face column (Enrolled or Not enrolled). **Add** is a popup that shows the temporary password once. Each row has Archive or Restore, and Reset password. |
-| 9 | **Person Details** | Admin, HR | Opened from People. Tabs: **Info** (name, email, department, job title, manager, hire date, contract dates, phone, address, face status, **Reset face enrollment**), **Salary** (current salary, list of changes, strike deductions as information only), **Warnings and strikes** (issue and revoke), **Leave** (balances, requests, approve or reject), and **Attendance** (history by day, month picker, correct a day with a required reason). |
-| 10 | **Departments** | HR | List with the head, the number of employees, and the status. **Add** and **Update** (name and head together) are popups. Archive or Restore. |
+| Page                      | Who      | What is in it                                                                                                                                                                                             |
+| ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Landing**               | Public   | A simple info page: a headline, three short feature points (face attendance, leave, projects), a Login button, and a footer. No sign-up.                                                                  |
+| **`auth/login`**          | Public   | Email and password, and a "Forgot password?" link to the forgot page. The forced password change on first login is a popup. Shows the live/fake liveness result from the camera, for the evaluation demo. |
+| **`auth/forgot`**         | Public   | One email field. The answer is always the same, whether the account exists or not.                                                                                                                        |
+| **`auth/reset-password`** | Public   | Opened from the email link: new password and confirm password. An expired or used link shows a message and a link back to login.                                                                          |
+| **`errors/404`**          | Everyone | Page not found, with a link back to the user's own dashboard (or to login if signed out).                                                                                                                 |
 
 ---
 
-## 5. Leave & Reports
+## 3. Pages by folder
 
-| # | Page | Who | What is in it |
-|---|------|-----|---------------|
-| 11 | **Leave Requests** | HR (the Admin for HR users) | A **Pending** card on top and a **History** card below. Approve or reject with an optional comment. Filters: name, type, and status. |
-| 12 | **Reports** | HR | View only: a date range and a department filter, tiles (on-time rate, late arrivals, absences, leave days), and charts (attendance by week, leave days by type, late and absent by department, projects by status). |
+### `emp` (Employee)
+
+| Page                | What is in it                                                                                                                                                                                                                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`emp/dashboard`** | View only: today's result (Present, Late, or On leave, with the time), leave balances, my warnings and strikes, my salary, and my projects with progress.                                                                                                                                                                                 |
+| **`emp/profile`**   | My full information. I edit only phone, address, password, and face enrollment (first time: consent, camera capture, and whether it succeeded). Everything else is locked. Tabs: Info, Salary, Warnings and strikes (view only), Leave (with a **Request leave** popup and Cancel for pending requests), and Attendance (history by day). |
+| **`emp/projects`**  | The employee's project list, with a progress bar and an overdue flag on each. Opening one goes to the project details. What appears depends on the person (section 4).                                                                                                                                                                    |
+
+### `hr` and `admin` dashboards
+
+| Page                  | What is in it                                                                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`hr/dashboard`**    | The HR workspace: Present, Late, and Absent today, who is not in yet, pending leave requests, face not enrolled, overdue projects, and quick actions (add employee, issue warning). |
+| **`admin/dashboard`** | HR users' stats: active HR users, face not enrolled, and open strikes.                                                                                                              |
+
+### `admin` (shared by Admin and HR)
+
+| Page                      | What is in it                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`admin/users`**         | The people list. Stats cards, search by name or email, a status filter (Active or Archived), 10 per page, and a Face column (Enrolled or Not enrolled). Each row has Archive or Restore and Reset password. **Add** goes to `person-create`.                                                                                                                                                                                  |
+| **`admin/person-create`** | A full page form: name, email, department, job title, hire date, salary, phone, address. On save, the temporary password is shown once. The Admin also picks the role and the supervisor flag.                                                                                                                                                                                                                                |
+| **`admin/user-profile`**  | One person's details, opened from the users list, or my own profile for HR and Admin. Tabs: **Info** (with **Reset face enrollment**), **Salary** (current salary, list of changes, and strike penalty amounts as information only), **Warnings and strikes** (issue and revoke), **Leave** (balances, requests, approve or reject), and **Attendance** (history by day, month picker, correct a day with a required reason). |
+| **`admin/attendance`**    | Attendance for everyone in scope: a date picker, filters by department and status, a table with come in, get out, breaks, and status, correct a row with a required reason, and a manual record for when face recognition fails.                                                                                                                                                                                              |
+| **`admin/department`**    | List with the head, the number of employees, the work rules, and the status. **Add** and **Update** are popups. Archive or Restore.                                                                                                                                                                                                                                                                                           |
+| **`admin/discipline`**    | All warnings and strikes: filters by person, type, and active or revoked, **Issue warning** and **Issue strike** popups, and **Revoke** with a required reason.                                                                                                                                                                                                                                                               |
+| **`admin/leave-request`** | A **Pending** card on top and a **History** card below. Approve or reject with an optional comment. Filters: name, type, and status.                                                                                                                                                                                                                                                                                          |
+| **`admin/projects`**      | All projects with department and status filters, a progress bar, and an overdue flag. Create, edit, and archive.                                                                                                                                                                                                                                                                                                              |
+| **`admin/project-show`**  | Tabs: **Tasks** (add, edit, archive, change status), **Members** (add and remove, Lead badge), **Files** (attachments), and **Activity**. Progress and the overdue flag are shown at the top. **Edit project** opens in a side drawer. **Archive** is in the "..." menu and asks for confirmation.                                                                                                                            |
+
+### Not in the folder list yet
+
+| Page            | Who                       | What is in it                                                                                                                                                                                                                                                                    |
+| --------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Reports**     | HR                        | View only: a date range and a department filter, tiles (on-time rate, late arrivals, absences, leave days), and charts (attendance by week, leave days by type, late and absent by department, projects by status).                                                              |
+| **Settings**    | The Admin edits, HR reads | Tabs: **Holidays**, **Leave Policies** (yearly allowance in days for medical and normal leave), and **Company Rules** (strike rule: 3 warnings = 1 strike = $50, and the face match threshold). Every change is logged. Work hours are set per department on `admin/department`. |
+| **Door screen** | None (device only)        | A tiny screen that shows only green or red. Runs on the door device with no login.                                                                                                                                                                                               |
+
+There is no check-in page. The camera does it, and the employee sees the result on the dashboard.
 
 ---
 
-## 6. Settings
+## 4. Same page, different view by role
 
-| # | Page | Who | What is in it |
-|---|------|-----|---------------|
-| 13 | **Settings** | The Admin edits, HR reads | Tabs: **Work Hours** (start time, end time, grace period, working days, timezone), **Holidays**, **Leave Policies** (Full day off in days per year, Leave early in times per year), and **Company Rules** (strike rule: 3 warnings = 1 strike = $50, minimum overtime minutes, face match threshold). Every change is logged. |
+### Admin and HR pages
 
----
+| Page                          | Admin                                                                           | HR                             | HR supervisor                              |
+| ----------------------------- | ------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------ |
+| `users`                       | HR users. Can add HR users.                                                     | Employees. Can add employees.  | Employees and HR users. Can add employees. |
+| `user-profile`                | Edit HR users and employees (not another Admin). Salary tab. No Attendance tab. | Edit employees only. All tabs. | Edit employees and HR users. All tabs.     |
+| `attendance`                  | Not shown                                                                       | All employees and HR users     | All employees and HR users                 |
+| `department`                  | Add, update all work rules, archive or restore                                  | List, and change the head only | List, and change the head only             |
+| `discipline`                  | Issue and revoke for HR users and employees                                     | Issue and revoke for employees | Issue and revoke for everyone below Admin  |
+| `leave-request`               | HR users' requests                                                              | Employees' requests            | Everyone's requests                        |
+| `projects` and `project-show` | Not shown                                                                       | Everything on all projects     | Everything on all projects                 |
 
-## Not in the list
+Nobody decides or issues anything to their own record.
 
-- **Check-in:** there is no check-in page. The door camera does it, and the employee sees the result on the Dashboard.
-- **Door screen:** a separate tiny screen that shows only green or red. It runs on the door device with no login, so it is not one of the 13 user pages.
+### Employee pages (`emp`)
 
----
+| What is shown       | Normal employee                                              | Project lead                              | Department head                                                                              |
+| ------------------- | ------------------------------------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `emp/projects` list | Projects they are a member of                                | Their projects, with a Lead badge         | Their projects, plus every project of their department, with a **New project** button        |
+| Project details     | Read the project. Update only their own tasks. Upload files. | Add, edit, archive, and assign all tasks. | Everything the lead can do, plus edit the project, add and remove members, and set the lead. |
+| Dashboard           | Their own data                                               | Same                                      | Same, plus the progress of their department's projects                                       |
 
-## To build
-
-1. **Landing page** first.
-2. **Main layout** with the nav bar and shared parts. Every other page is imported into it.
-
-Nav bar by role:
-
-| Role | Nav bar |
-|------|---------|
-| Employee | Dashboard, Projects, user menu (Profile, Log out) |
-| HR | Dashboard, People, Departments, Leave Requests, Projects, Reports, Settings, user menu |
-| Admin | Dashboard, People, Settings, user menu |
+One person can be both lead and department head, and then sees both sets.
 
 ---
 
-## Colors
+## 5. Navigation
 
-### Brand
+Build the **Landing page** first, then the **main layout** with the nav bar and shared parts. Every other page is imported into it.
 
-| Role | Name | Hex |
-|------|------|-----|
-| **Primary** | Navy | `#3968AC` |
-| **Primary hover** | Dark Navy | `#2F5590` |
-| **Secondary** | Muted Denim | `#737D8C` |
-| **Accent** | Dark Lagoon | `#0F766E` |
+| Role                 | Nav bar                                                                                                        |
+| -------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Employee             | Dashboard, Projects, user menu (Profile, Log out)                                                              |
+| HR and HR supervisor | Dashboard, People, Attendance, Departments, Leave Requests, Discipline, Projects, Reports, Settings, user menu |
+| Admin                | Dashboard, People, Departments, Leave Requests, Discipline, Settings, user menu                                |
 
-### Neutrals
+---
+## 6. Design System
 
-| Role | Name | Hex |
-|------|------|-----|
-| **Background** | Cloud White | `#FFFFFF` |
-| **Surface** | Soft Cobalt | `#F4F6FA` |
-| **Text** | Deep Cobalt | `#0B1220` |
+All pages share one stylesheet. Colors, font, and spacing are CSS variables on `:root`, and pages use the variables, never raw hex values.
 
-### Supporting (muted text, border)
+### Brand and neutrals
 
-| Role | Name | Hex |
-|------|------|-----|
-| **Muted text** | Slate | `#475569` |
-| **Border** | Soft Cyan | `#E2E8F0` |
+| Variable          | Name       | Hex       |
+| ----------------- | ---------- | --------- |
+| `--primary`       | Navy       | `#3968AC` |
+| `--primary-hover` | Dark Navy  | `#2F5590` |
+| `--accent`        | Teal       | `#0F766E` |
+| `--accent-hover`  | Dark Teal  | `#115E59` |
+| `--bg`            | White      | `#FFFFFF` |
+| `--surface`       | Light Grey | `#F4F6FA` |
+| `--text`          | Deep Navy  | `#0B1220` |
+| `--muted`         | Slate      | `#475569` |
+| `--border`        | Light Grey | `#E2E8F0` |
 
-### Status (attendance and overdue only)
+### Status
 
-| Status | Hex |
-|--------|-----|
-| **Present** | `#15803D` |
-| **Late** | `#B45309` |
-| **Absent / Overdue** | `#B91C1C` |
+| Status                                   | Text      | Background |
+| ---------------------------------------- | --------- | ---------- |
+| Present / Approved (`--present`)         | `#15803D` | `#DCFCE7`  |
+| Late / Pending (`--late`)                | `#B45309` | `#FEF3C7`  |
+| Absent / Rejected / Overdue (`--absent`) | `#B91C1C` | `#FEE2E2`  |
+| Information (`--info`)                   | `#3968AC` | `#DBEAFE`  |
 
+### Sidebar
 
+| Variable                                 | Hex                   |
+| ---------------------------------------- | --------------------- |
+| `--sidebar`                              | `#121820`             |
+| `--sidebar-hover`                        | `#1C2530`             |
+| `--sidebar-text`                         | `#CBD5E1`             |
+| `--sidebar-wave` / `--sidebar-wave-fill` | `#267C80` / `#1B3E48` |
 
+Width is `--sidebar-width` (248px) and the top bar height is `--topbar-height` (68px).
 
+### Landing page
 
+| Variable              | Hex       |
+| --------------------- | --------- |
+| `--landing-wash`      | `#EDF4F6` |
+| `--landing-card`      | `#F7FAFA` |
+| `--landing-teal-wash` | `#DDF3EE` |
+| `--landing-blue-wash` | `#E5EEFC` |
 
+### Type, spacing, and shape
 
+- **Font:** Inter (400, 500, 600, 700), with the system font as a fallback. Base size is 0.875rem.
+- **Sizes:** `--text-sm` 0.875rem, `--text-md` 1rem, `--text-lg` 1.25rem, `--text-xl` 1.75rem.
+- **Spacing:** 4, 8, 12, 16, 24, 32px (`--space-1` to `--space-6`).
+- **Radius:** 8px normal, 16px large. **Shadows:** a light card shadow and a raised one for popups.
+- **Accessibility:** a 3px primary focus outline on keyboard focus, and an `.sr-only` class for screen-reader text.
 
-Role	Color	HEX
-Main background	White	#FFFFFF
-Secondary background	Light Grey	#F4F6FA
-Sidebar	Charcoal Black	#121820
-Main text	Deep Navy	#0B1220
-Secondary text	Slate	#64748B
-Primary button	Navy	#3968AC
-Primary hover	Dark Navy	#2F5590
-Secondary button	Teal	#0F766E
-Secondary hover	Dark Teal	#115E59
-Borders	Light Grey	#E2E8F0
+### Cookie banner
 
-Status colors
-Status	HEX
-Present / Approved	#15803D
-Late / Pending	#B45309
-Absent / Rejected	#B91C1C
-Information	#3968AC
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-| Role                    | Hex                               |
-| ----------------------- | --------------------------------- |
-| Background              | `#FFFFFF`                         |
-| Surface                 | `#F4F6FA`                         |
-| Sidebar                 | `#121820`                         |
-| Text                    | `#0B1220`                         |
-| Muted text              | `#475569`                         |
-| Border                  | `#E2E8F0`                         |
-| Primary / hover         | `#3968AC` / `#2F5590`             |
-| Accent                  | `#0F766E` (hover `#115E59`)       |
-| Present / Late / Absent | `#15803D` / `#B45309` / `#B91C1C` |
+A banner fixed at the bottom of the screen, with two buttons: accept (teal) and a ghost button. It explains that the login token is kept in a cookie.

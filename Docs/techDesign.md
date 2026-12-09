@@ -1,8 +1,8 @@
 # Tech Design
 
-## HR & Attendance System
+## HR & Attendance System (PresenceHR)
 
-Based on the final build list and the ERD (15 tables).
+Version 2. Based on the built system, the ERD (12 tables), and the PRD v2.
 
 ---
 
@@ -10,232 +10,280 @@ Based on the final build list and the ERD (15 tables).
 
 ## A1. Tech Stack
 
-| Layer | Technology |
-|---|---|
-| Frontend | React |
-| Backend API | PHP, Laravel, Sanctum (cookie sessions) |
-| Database | MySQL (the `sessions` table holds login sessions) |
-| Face recognition | Python, FastAPI, [Hugging Face model](https://huggingface.co/opencv/face_detection_yunet), as a separate microservice |
-| Scheduler | Laravel Scheduler (daily attendance job, match log cleanup) |
-| Email | Laravel Mail with an SMTP service, used only for the password reset email |
-| Deployment | Docker Compose |
+| Layer            | Technology                                                                                                                          |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend         | Laravel Blade pages with JavaScript that calls the API (page routes named `terviq.*`)                                               |
+| Backend API      | PHP, Laravel, JWT (tymon/jwt-auth), token kept in cookies                                                                           |
+| Database         | MySQL, UUID primary keys                                                                                                            |
+| Face recognition | Python, FastAPI, OpenCV (YuNet to detect, SFace to recognize), MiniFASNet for liveness, as a separate service with its own database |
+| Scheduler        | Laravel Scheduler (daily attendance job that marks Absent, On leave, and Incomplete)                                                |
+| Email            | Laravel Mail with SMTP, used for three emails: forgot password, password reset by Admin or HR, face enrollment reset                |
+| File storage     | Laravel local storage (`storage/{path}`) for project and task attachments                                                           |
+| Local setup      | XAMPP (Apache and MySQL) for Laravel, and the Python service run separately                                                         |
 
 ## A2. Architecture
 
-- The React app talks only to the Laravel API, with a login cookie.
-- The door device (a camera and a small green or red screen) talks only to Laravel, with a device key.
-- Laravel holds all the business logic and the MySQL database, including the face data.
-- The Python service is internal only. The browser and the door never call it directly.
-- The Python service stores nothing on disk. It keeps a copy of the face embeddings in memory.
+- The browser talks only to Laravel: web pages for the screens, and `/api` for data. Login is a JWT in a cookie.
+- Laravel is the only service that reads and writes the main database.
+- The Python service has its own database with one table: `face_embeddings` (user id and embedding as JSON). It holds no attendance data.
+- Laravel and the Python service call each other with a shared service key. The browser never calls the Python service.
 
 ```
-React ---- cookie ----> Laravel API ----> MySQL
-Door device -- key --->      |
-                             v  (HTTP, internal, service key)
-                 Python FastAPI + Hugging Face
+Browser ---- cookie (JWT) ----> Laravel (web pages + /api) ----> MySQL
+                                   ^           |
+                  webhook          |           | HTTP, service key
+                                   |           v
+                              Python FastAPI (camera, MiniFASNet, YuNet, SFace)
+                                   |
+                              own database: face_embeddings
 ```
 
 ## A3. Why a separate Python service
 
-The face model runs in Python, not in PHP. Keeping it in its own small service lets Laravel stay the only backend that the React app and the door talk to.
+The face models run in Python, not in PHP. Keeping them in their own small service lets Laravel stay the only owner of the business rules (time, status, leave, discipline) and the main database.
 
-## A4. Face service endpoints (internal, called by Laravel only)
+## A4. Face service endpoints (Python, called by Laravel)
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/enroll` | Receives an image, checks quality (one face, light, size), returns the face embedding. It does not store it. |
-| POST | `/identify` | Receives an image, checks liveness, and returns the best match: `user_id` and `score`, or no match. |
-| PUT | `/embeddings/{user_id}` | Adds or replaces the in-memory copy after an enrollment. |
-| DELETE | `/embeddings/{user_id}` | Removes the in-memory copy (reset or archive). |
+| Method | Endpoint            | Purpose                                                                                                                                                                                                                                                                    |
+| ------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/enroll`           | Starts enrollment for a user id: opens the camera, runs the quality check (one face, light, size) and the liveness check, and stores the embedding in the face database. It is asynchronous: it answers right away, and the result comes back through the Laravel webhook. |
+| DELETE | `/enroll/{user_id}` | Removes that user's embedding (face reset or archive).                                                                                                                                                                                                                     |
+| POST   | `/recognize`        | Recognition of a face: liveness first, then the match. It returns the matched user id and the score, or no match.                                                                                                                                                          |
+| GET    | `/health`           | Tells Laravel the service is up. Used to decide the manual attendance fallback.                                                                                                                                                                                            |
 
-- On start, Python loads all embeddings from Laravel (`GET /internal/face-embeddings`).
-- Every call needs the shared secret in the `X-Service-Key` header. There is no public port.
-- Python returns the best match and the score. Laravel compares the score with `face_match_threshold` from Settings, so the Admin can tune it.
+- Every call needs the shared secret in the service key header. The Python port is not public.
+- The matched user id is sent to Laravel. Laravel applies the face match threshold and all the time rules.
+- A frame that fails liveness is never matched and records nothing.
 
 ## A5. Flows
 
-**Door pass**
-1. The door sends the camera image to Laravel (`POST /door/pass`, header `X-Door-Key`).
-2. Laravel checks the key and the rate limit, then calls `/identify`.
-3. Laravel compares the score with the threshold and saves a row in `face_match_logs` (the user is null if not recognized).
-4. If recognized, Laravel updates the person's attendance row for today:
-   - No row: create it with `come_in`.
+**Recognition (attendance)**
+1. The Python service sees a face and runs MiniFASNet liveness. If it is fake, it stops.
+2. If it is live, it compares the face with the stored embeddings and sends the matched user id and score to Laravel (`/api/webhooks/faceRecognition` and `/api/attendance/recognize`).
+3. Laravel checks the service key and the match threshold, then updates the person's attendance row for today:
+   - No row: create it with `come_in` and `last_scan_at`.
    - Row with an empty `get_out`: fill `get_out`.
    - Row with a filled `get_out` (back from a break): add the time away to `break_minutes` and clear `get_out`.
-5. The `AttendanceCalculator` sets the status, and the image is discarded.
-6. Laravel answers only `{ "ok": true }` or `{ "ok": false }`, so the door shows green or red, with no name.
+4. Laravel sets the status (Present or Late), using the department's start time, grace period, and timezone.
+5. The image is never stored.
 
 **Enrollment**
-1. The person ticks the consent box. Laravel creates a `face_profiles` row with status `pending`, with the consent time and the text version.
-2. React sends a camera image. Laravel calls `/enroll`.
-3. If the quality is good, Laravel saves the encrypted embedding, sets the row to `active`, and calls `PUT /embeddings/{user_id}`.
-4. Reset or archive: Laravel sets the row to `revoked`, erases the embedding, and calls `DELETE /embeddings/{user_id}`.
+1. The user gives consent. Admin or HR can start it for someone, or the user starts it on their profile.
+2. Laravel calls `POST /enroll` on the Python service and returns immediately.
+3. Python captures the face, checks quality and liveness, and stores the embedding.
+4. Python calls the Laravel webhook. Laravel sets `face_enrolled_at` on the user.
+5. If it fails, the user sees the failure and can try again.
+
+**Reset**
+1. Admin or HR calls `POST /api/users/{user}/face-profile/reset`.
+2. Laravel clears `face_enrolled_at`, calls `DELETE /enroll/{user_id}` on Python, and emails the user.
 
 ## A6. Auth and security
 
-- **Login:** a cookie session (Sanctum, database sessions). React calls `GET /sanctum/csrf-cookie` when the app starts. There is no refresh endpoint, and the session is renewed while the user is active and expires after inactivity.
-- **Middleware order:** rate limiter, then authenticated (active, not archived), then role check, then policy check. CSRF applies to every request that changes data.
-- **Rate limits:** login, forgot password, reset password, and the door pass endpoint.
-- **Password reset:** Laravel's `password_reset_tokens` table, with an expiring one-time link. After a reset or an archive, delete that user's rows in `sessions`.
-- **Record rule:** HR acts on employees, the Admin acts on HR users, and nobody acts on themselves. It is checked in Policies.
-- **API Resources:** never return a User model directly. `password` is always hidden. `salary` is shown only to those who may see it. The face embedding is never returned.
-- **Secrets in `.env`:** the door key, the service key, and the encryption key.
-- **Time:** all timestamps are in UTC and shown in the timezone from Settings.
+- **Login:** JWT stored in cookies. `POST /api/auth/refresh` renews it and is protected with CSRF. Logout invalidates the token.
+- **First login:** a user with `must_change_password` can only call `/api/auth/first-login-password` until they change it.
+- **Middleware order:** authenticated (active, not archived), then role check, then policy check.
+- **Password reset:** `forgot-password` always gives the same answer. The email link goes to the `reset-password` page. Admin or HR can also send a reset email for a user.
+- **Record rule:** checked in Policies, never only in the UI.
+  - HR acts on employees only. The HR supervisor also acts on HR users. The Admin acts on HR users and employees, never on another Admin.
+  - Nobody decides or issues anything to their own record.
+- **API Resources:** never return a User model directly. `password` is always hidden, `salary` is shown only to those who may see it, and face embeddings never leave the Python service.
+- **Webhook and service key:** the Laravel webhook accepts only calls with the service key.
+- **Secrets in `.env`:** the JWT secret and the service key.
+- **Time:** timestamps are stored in UTC and shown in the department's timezone.
 
-## A7. Deployment (Docker)
+## A7. Running the system
 
-| Container | What it runs |
-|---|---|
-| `frontend` | React app |
-| `backend` | PHP Laravel API, and the scheduler |
-| `db` | MySQL |
-| `face-service` | Python FastAPI with the Hugging Face model |
+| Part                    | How it runs                                       |
+| ----------------------- | ------------------------------------------------- |
+| Laravel (pages and API) | XAMPP, `php artisan serve`, or Apache             |
+| MySQL                   | XAMPP                                             |
+| Scheduler               | `php artisan schedule:work`                       |
+| Face service            | `uvicorn` on an internal port, started separately |
 
-- The `face-service` container has no public port. Only `backend` can reach it, over the internal Docker network.
-- The `db` container is used only by `backend`.
-- One `docker compose up` starts everything.
+Docker Compose is optional later. If used, the Python service must have no public port.
 
 ## A8. Minimum tests
 
-- `AttendanceCalculator`: Present, Late, Absent, On leave, Holiday, breaks, and no check-out.
+- Attendance status: Present, Late, Absent, On leave, Incomplete, breaks, and no check-out.
 - Warning and strike counting, including revoking.
-- Permission checks that must return 403 (HR on an HR user, anyone on themselves, Admin on an employee).
+- Permission checks that must return 403 (HR on an HR user, anyone on themselves, Admin on another Admin).
+- Leave: overlap, balance, and used days updated on approval.
 - Liveness: a written test plan with a printed photo, a phone screen, and a replayed video.
 
 ---
 
 # Part B: Laravel API Endpoints
 
-All endpoints are under `/api`, except `GET /sanctum/csrf-cookie`. Everything requires login except the public ones marked "Public". Nothing is deleted: every "delete" is archive and restore.
+All endpoints are under `/api`. Everything requires login except the ones marked Public. Nothing is deleted: "delete" is archive or revoke, except removing a file attachment or a project member.
 
-**Who column:** A = Admin, HR = HR, E = an HR or employee user on their own record, DH = Department head, PL = Project lead, M = Project member, Scoped = HR on employees and the Admin on HR users, never on yourself.
-
----
+**Who column:** A = Admin, HR = HR (and HR supervisor), E = any signed-in user on their own record, DH = Department head, PL = Project lead, M = Project member, Scoped = HR on employees, supervisor HR also on HR users, the Admin on HR users and employees, never on yourself.
 
 ## 1. Auth
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/sanctum/csrf-cookie` | Public | Get the CSRF cookie |
-| POST | `/auth/login` | Public | Login (sets the session cookie) |
-| POST | `/auth/logout` | All | Logout (ends the session) |
-| POST | `/auth/change-password` | All | Change password (forced on first login) |
-| POST | `/auth/forgot-password` | Public | Send a reset link. It always gives the same answer. |
-| POST | `/auth/reset-password` | Public | Set a new password with the token from the link |
+| Method | Endpoint                             | Who    | Purpose                                          |
+| ------ | ------------------------------------ | ------ | ------------------------------------------------ |
+| POST   | `/auth/login`                        | Public | Login (sets the cookie)                          |
+| POST   | `/auth/logout`                       | All    | Logout                                           |
+| POST   | `/auth/refresh`                      | All    | Renew the token (CSRF protected)                 |
+| GET    | `/auth/me`                           | All    | Current user                                     |
+| POST   | `/auth/first-login-password`         | All    | Set a new password on first login                |
+| POST   | `/auth/forgot-password`              | Public | Send a reset link. Always gives the same answer. |
+| POST   | `/auth/reset-password`               | Public | Set a new password with the emailed token        |
+| POST   | `/users/{user}/password-reset-email` | Scoped | Reset a user's password and email them           |
 
-## 2. Me (Profile)
+## 2. Users
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/me` | All | My full info (salary view only) |
-| PATCH | `/me` | E | Edit only phone and address |
-| GET | `/me/attendance?month=` | E | My attendance by day |
-| GET | `/me/leave-balances` | E | My balance per leave type |
-| GET | `/me/leave-requests` | E | My leave requests |
-| GET | `/me/warnings` | E | My warnings and strikes |
+| Method | Endpoint             | Who       | Purpose                                                    |
+| ------ | -------------------- | --------- | ---------------------------------------------------------- |
+| GET    | `/user/users`        | A, HR     | List, filtered by role scope                               |
+| POST   | `/user/users`        | Scoped    | Create a person (a temporary password is returned once)    |
+| GET    | `/user/users/{id}`   | Scoped, E | Person details                                             |
+| PUT    | `/user/users/{user}` | Scoped, E | Edit a person. Personal fields only when editing yourself. |
 
-## 3. Users (People and Person details)
+## 3. Departments
 
-The Admin sees HR users. HR sees employees.
+| Method | Endpoint                    | Who                            | Purpose        |
+| ------ | --------------------------- | ------------------------------ | -------------- |
+| GET    | `/departments`              | A, HR                          | List           |
+| POST   | `/departments`              | A                              | Create         |
+| GET    | `/departments/my`           | E                              | My department  |
+| GET    | `/departments/{department}` | A, HR                          | One department |
+| PUT    | `/departments/{department}` | A (all fields), HR (head only) | Update         |
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/users?search=&status=&department_id=&page=` | A, HR | List (10 per page, Active or Archived) |
-| GET | `/users/stats` | A, HR | The stats cards |
-| POST | `/users` | Scoped | Create a person. The temporary password is shown once. |
-| GET | `/users/{id}` | Scoped | Person details |
-| PATCH | `/users/{id}` | Scoped | Edit info (name, email, department, job title, manager, hire date, contract dates, phone, address) |
-| PATCH | `/users/{id}/salary` | Scoped | Change salary (logged) |
-| GET | `/users/{id}/salary-changes` | Scoped | List of salary changes from the audit log |
-| PATCH | `/users/{id}/archive` | Scoped | Archive: blocks login, revokes the face profile, ends sessions |
-| PATCH | `/users/{id}/restore` | Scoped | Restore |
-| POST | `/users/{id}/reset-password` | Scoped | Set a temporary password and end sessions |
-| POST | `/users/{id}/face/reset` | Scoped | Revoke the face profile so the person enrolls again |
+## 4. Face
 
-## 4. Departments
+| Method | Endpoint                           | Who            | Purpose                                            |
+| ------ | ---------------------------------- | -------------- | -------------------------------------------------- |
+| POST   | `/users/{user}/face-profile`       | E, Scoped      | Start enrollment (calls the Python service)        |
+| POST   | `/users/{user}/face-profile/reset` | A, HR          | Reset enrollment and email the user                |
+| POST   | `/webhooks/faceRecognition`        | Python service | Result of enrollment and recognition (service key) |
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/departments?status=` | HR, A | List with head, employee count, status |
-| POST | `/departments` | HR | Create |
-| PATCH | `/departments/{id}` | HR | Update name and head together |
-| PATCH | `/departments/{id}/archive` | HR | Archive |
-| PATCH | `/departments/{id}/restore` | HR | Restore |
+## 5. Attendance
 
-## 5. Face and door
+The status is calculated by the server, never sent by the app.
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| POST | `/me/face/consent` | E | Give consent (creates the pending profile) |
-| POST | `/me/face/enroll` | E | Enroll my face (camera image, with a quality check) |
-| POST | `/door/pass` | Door device | Door pass (device key, no login). Answers only ok true or false. |
-| GET | `/internal/face-embeddings` | Python service | Load embeddings at start (service key) |
+| Method | Endpoint                   | Who                | Purpose                                                                                                     |
+| ------ | -------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| GET    | `/attendance`              | HR                 | Attendance for everyone in scope (date, department, status filters)                                         |
+| GET    | `/attendance/me/today`     | E                  | My result today                                                                                             |
+| GET    | `/users/{user}/attendance` | Scoped, E          | One person's attendance by day                                                                              |
+| POST   | `/attendance/recognize`    | Python service     | Record a recognized user                                                                                    |
+| POST   | `/attendance/scan-public`  | Door / public scan | Public scan entry (see questions)                                                                           |
+| PUT    | `/attendance/{attendance}` | Scoped             | Correct a day, with a required reason. The status is recalculated and `verification_method` becomes manual. |
 
-## 6. Attendance
+## 6. Leave
 
-The status is calculated by the server (`AttendanceCalculator`), never sent by the app or typed in:
-- **Present:** came in on or before the start time plus the grace period.
-- **Late:** came in after that.
-- **Absent:** no pass and no approved leave by the end of the day (the daily job).
-- **On leave** and **Holiday** are set by the daily job.
-
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/users/{id}/attendance?month=` | Scoped | A person's attendance by day |
-| POST | `/users/{id}/attendance` | Scoped | Create a day by hand (fallback), with a reason |
-| PATCH | `/attendance/{id}` | Scoped | Edit `come_in`, `get_out`, and `break_minutes`, with a required reason. The status is recalculated and the change is logged. |
+| Method | Endpoint                                        | Who       | Purpose                                                                         |
+| ------ | ----------------------------------------------- | --------- | ------------------------------------------------------------------------------- |
+| GET    | `/leave-requests`                               | Scoped    | Requests (filters: name, type, status)                                          |
+| POST   | `/leave-requests`                               | E         | Request leave (the server calculates the amount and checks overlap and balance) |
+| GET    | `/leave-requests/{id}`                          | Scoped, E | One request                                                                     |
+| PUT    | `/leave-requests/{id}`                          | E         | Edit my request while pending                                                   |
+| PUT    | `/leave-requests/{id}/cancel`                   | E         | Cancel my request while pending                                                 |
+| PUT    | `/leave-requests/{id}/decision`                 | Scoped    | Approve or reject, with an optional comment. Updates the used days on approval. |
+| GET    | `/leave-requests/users/{userId}/leave-requests` | Scoped, E | One person's requests                                                           |
 
 ## 7. Warnings and strikes
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/users/{id}/warnings` | Scoped | Warnings and strikes of a person |
-| POST | `/users/{id}/warnings` | Scoped | Issue a warning (reason and date). The 3rd free warning creates a strike in a transaction. |
-| PATCH | `/warnings/{id}/revoke` | Scoped | Revoke a warning (reason required). If it belongs to a strike, that strike is revoked too. |
-| PATCH | `/strikes/{id}/revoke` | Scoped | Revoke a strike (reason required) |
+| Method | Endpoint                     | Who    | Purpose                                                                                                             |
+| ------ | ---------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/warnings`                  | Scoped | Warnings (filters by person and active or revoked)                                                                  |
+| POST   | `/warnings`                  | Scoped | Issue a warning. When active unlinked warnings reach the department's number, a strike is created in a transaction. |
+| GET    | `/warnings/my`               | E      | My warnings                                                                                                         |
+| PATCH  | `/warnings/{warning}/revoke` | Scoped | Revoke, with a required reason                                                                                      |
+| GET    | `/strikes`                   | Scoped | Strikes                                                                                                             |
+| POST   | `/strikes`                   | Scoped | Issue a strike by hand                                                                                              |
+| GET    | `/strikes/my`                | E      | My strikes                                                                                                          |
+| PATCH  | `/strikes/{strike}/revoke`   | Scoped | Revoke, with a required reason                                                                                      |
 
-## 8. Leave
+## 8. Projects
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/leave-types` | All | List leave types |
-| POST | `/leave-types` | A | Add a leave type |
-| PATCH | `/leave-types/{id}` | A | Edit a leave type (name, unit, yearly number) |
-| PATCH | `/leave-types/{id}/archive` | A | Archive a leave type |
-| GET | `/users/{id}/leave-balances` | Scoped | A person's balances |
-| POST | `/leave-requests` | E | Request leave (the server calculates the amount and checks overlap and balance) |
-| PATCH | `/leave-requests/{id}/cancel` | E | Cancel my request while it is pending |
-| GET | `/leave-requests?status=&type=&user_id=&page=` | Scoped | Requests: HR sees employees', the Admin sees HR users' |
-| PATCH | `/leave-requests/{id}/approve` | Scoped | Approve (optional comment) |
-| PATCH | `/leave-requests/{id}/reject` | Scoped | Reject (optional comment) |
+| Method | Endpoint                             | Who           | Purpose                                                       |
+| ------ | ------------------------------------ | ------------- | ------------------------------------------------------------- |
+| GET    | `/projects`                          | HR, DH        | Projects the user may see (department and status filters)     |
+| GET    | `/projects/my`                       | E             | My projects                                                   |
+| POST   | `/projects`                          | HR, DH        | Create (name, description, departments, lead, dates, status)  |
+| GET    | `/projects/{project}`                | HR, DH, PL, M | Details with progress and the overdue flag                    |
+| PUT    | `/projects/{project}`                | HR, DH        | Edit                                                          |
+| PATCH  | `/projects/{project}/status`         | HR, DH, PL    | Change status (completing with open tasks needs confirmation) |
+| PATCH  | `/projects/{project}/archive`        | HR, DH        | Archive                                                       |
+| PATCH  | `/projects/{project}/restore`        | HR, DH        | Restore                                                       |
+| POST   | `/projects/{project}/members`        | HR, DH        | Add a member                                                  |
+| DELETE | `/projects/{project}/members/{user}` | HR, DH        | Remove a member                                               |
 
-## 9. Projects
+A department head can only manage projects of their own department.
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/projects?department_id=&status=&archived=` | HR, DH, E | Projects the user may see, with progress and the overdue flag |
-| POST | `/projects` | HR, DH | Create (name, description, departments, lead, dates, status). The lead becomes a member. |
-| GET | `/projects/{id}` | HR, DH, M | Details |
-| PATCH | `/projects/{id}` | HR, DH | Edit, including the lead and the status (completing with open tasks needs `confirm=true`) |
-| PATCH | `/projects/{id}/archive` | HR, DH | Archive |
-| PATCH | `/projects/{id}/restore` | HR, DH | Restore |
-| POST | `/projects/{id}/members` | HR, DH | Add a member |
-| DELETE | `/projects/{id}/members/{user_id}` | HR, DH | Remove a member (not the lead, not someone with open tasks). The history stays in the audit log. |
-| GET | `/projects/{id}/activity` | HR, DH, M | Activity log |
+## 9. Tasks
 
-DH can only manage the projects of their own department(s).
+| Method | Endpoint                    | Who                  | Purpose                                          |
+| ------ | --------------------------- | -------------------- | ------------------------------------------------ |
+| GET    | `/projects/{project}/tasks` | HR, DH, PL, M        | List tasks                                       |
+| POST   | `/projects/{project}/tasks` | HR, DH, PL           | Create (the assignee must be a member)           |
+| GET    | `/tasks/my`                 | E                    | My tasks                                         |
+| PUT    | `/tasks/{task}`             | HR, DH, PL           | Edit (title, assignee, due date)                 |
+| PATCH  | `/tasks/{task}/status`      | HR, DH, PL, assignee | Change status (a member only on their own tasks) |
+| PATCH  | `/tasks/{task}/archive`     | HR, DH, PL           | Archive                                          |
 
-## 10. Tasks
+## 10. Attachments
 
-| Method | Endpoint | Who | Purpose |
-|---|---|---|---|
-| GET | `/projects/{id}/tasks?status=&assignee_id=` | HR, DH, M | List tasks |
-| POST | `/projects/{id}/tasks` | HR, DH, PL | Create a task (the assignee must be a member) |
-| PATCH | `/tasks/{id}` | HR, DH, PL | Edit a task (title, assignee, due date) |
-| PATCH | `/tasks/{id}/status` | HR, DH, PL, assignee | Change status (a member only on their own tasks) |
-| PATCH | `/tasks/{id}/archive` | HR, DH, PL | Archive a task |
-| PATCH | `/tasks/{id}/restore` | HR, DH, PL | Restore a task |
+The same four actions exist for projects and for tasks.
 
-## 11. Settings
+| Method | Endpoint                                                | Who           | Purpose                    |
+| ------ | ------------------------------------------------------- | ------------- | -------------------------- |
+| POST   | `/projects/{project}/attachments`                       | M, HR, DH     | Upload a file to a project |
+| GET    | `/projects/{project}/attachments/{attachment}/download` | M, HR, DH     | Download                   |
+| GET    | `/projects/{project}/attachments/{attachment}/preview`  | M, HR, DH     | Preview                    |
+| DELETE | `/projects/{project}/attachments/{attachment}`          | See questions | Remove                     |
+| POST   | `/tasks/{task}/attachments`                             | M, HR, DH     | Upload a file to a task    |
+| GET    | `/tasks/{task}/attachments/{attachment}/download`       | M, HR, DH     | Download                   |
+| GET    | `/tasks/{task}/attachments/{attachment}/preview`        | M, HR, DH     | Preview                    |
+| DELETE | `/tasks/{task}/attachments/{attachment}`                | See questions | Remove                     |
 
-|
+## 11. Dashboards and reports
+
+| Method | Endpoint                 | Who | Purpose                                           |
+| ------ | ------------------------ | --- | ------------------------------------------------- |
+| GET    | `/admin/dashboard`       | A   | HR users' stats                                   |
+| GET    | `/employee/dashboard`    | E   | My dashboard data                                 |
+| GET    | `/employee/access`       | E   | What the employee may see (lead, department head) |
+| GET    | `/hr/reports/hr-summary` | HR  | HR dashboard and report numbers                   |
+
+## 12. System
+
+| Method | Endpoint   | Who    | Purpose       |
+| ------ | ---------- | ------ | ------------- |
+| GET    | `/healthz` | Public | Laravel is up |
+
+## 13. Not built yet
+
+There are no endpoints yet for **company settings and holidays**, the **project activity log**, or **user restore**. The Settings page, the Activity tab, and unarchiving a person have nothing to call.
+
+---
+
+# Part C: Web Pages (Blade routes)
+
+| URL                     | Route name                          | Page                 |
+| ----------------------- | ----------------------------------- | -------------------- |
+| `/`                     | `terviq.home`                       | Landing              |
+| `/landing-original`     | `terviq.landing.original`           | Original landing     |
+| `/login`                | `terviq.login`                      | Login                |
+| `/forgot-password`      | `terviq.password.request`           | Forgot password      |
+| `/reset-password`       | `terviq.password.reset`             | Reset password       |
+| `/hr/dashboard`         | `terviq.hr.dashboard`               | HR dashboard         |
+| `/admin/dashboard`      | `terviq.admin.dashboard`            | Admin dashboard      |
+| `/employee/dashboard`   | `terviq.employee.dashboard`         | Employee dashboard   |
+| `/employee/profile`     | `terviq.employee.profile`           | Employee profile     |
+| `/employee/projects`    | `terviq.employee.projects`          | Employee projects    |
+| `/admin/users`          | `terviq.admin.users.index`          | People list          |
+| `/admin/users/create`   | `terviq.admin.users.create`         | Create a person      |
+| `/admin/users/{id}`     | `terviq.admin.users.show`           | Person details       |
+| `/admin/attendance`     | `terviq.admin.attendance.index`     | Attendance           |
+| `/admin/departments`    | `terviq.admin.departments.index`    | Departments          |
+| `/admin/discipline`     | `terviq.admin.discipline.index`     | Warnings and strikes |
+| `/admin/leave-requests` | `terviq.admin.leave-requests.index` | Leave requests       |
+| `/admin/projects`       | `terviq.admin.projects.index`       | Projects             |
+| `/admin/projects/{id}`  | `terviq.admin.projects.show`        | Project details      |
+| any other URL           | `terviq.not-found`                  | 404                  |
+
+The `admin/*` pages are shared by Admin and HR (see the Pages doc, section 4). There is no Reports or Settings page route yet.
