@@ -483,11 +483,16 @@
     const closeSidebar = () => {
       sidebar.classList.remove("open");
       menu.setAttribute("aria-expanded", "false");
+      menu.setAttribute("aria-label", "Open navigation");
+      document.body.classList.remove("navigation-open");
     };
 
     menu.addEventListener("click", () => {
       const open = sidebar.classList.toggle("open");
       menu.setAttribute("aria-expanded", String(open));
+      menu.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+      document.body.classList.toggle("navigation-open", open);
+      if (open) sidebar.querySelector("a:not([hidden])")?.focus();
     });
 
     sidebar.querySelectorAll("a").forEach((link) => {

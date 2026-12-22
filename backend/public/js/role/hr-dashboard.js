@@ -764,55 +764,6 @@
         },
     });
 
-    /* ======================= 8. PROJECTS ======================= */
-
-    function projectCard(project) {
-        const lead =
-            project.lead && project.lead.name
-                ? `Lead: ${project.lead.name}`
-                : "No lead";
-        return node(
-            "a",
-            {
-                className: "hr-card hr-person-card hr-row hr-row-between",
-                href: routeFor("projectRouteTemplate", project.id) || "#",
-            },
-            [
-                node("div", { className: "hr-stack" }, [
-                    node("strong", {}, project.name || "Untitled project"),
-                    node(
-                        "small",
-                        {},
-                        `${lead} · Due ${ui.formatDate(project.due_date)}`,
-                    ),
-                ]),
-                ui.badge(formatStatus(project.status)),
-            ],
-        );
-    }
-
-    defineSection("projects", {
-        loadingText: "Loading projects…",
-        async fetch() {
-            return ui.normalizePage(await api.get("/projects"));
-        },
-        render(result, s) {
-            const rows = result.data.slice(0, 5);
-            if (!rows.length) {
-                s.body.replaceChildren(
-                    emptyBox(
-                        "No projects in view",
-                        "Projects visible to this HR account will appear here.",
-                    ),
-                );
-                return;
-            }
-            s.body.replaceChildren(
-                node("div", { className: "hr-list" }, rows.map(projectCard)),
-            );
-        },
-    });
-
     /* ======================= 9. TABS (lazy: a tab loads on first open) ======================= */
 
     const tabs = [...root.querySelectorAll("[data-tab]")];

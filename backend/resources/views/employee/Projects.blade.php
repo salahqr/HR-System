@@ -4,9 +4,10 @@
 @section('role-key', 'employee')
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/employee.css') }}">
+<link rel="stylesheet" href="{{ asset('css/presence-page-palette.css') }}?v=3">
 @endpush
 @section('content')
-<section class="role-dashboard emp-page" data-emp-projects>
+<section class="role-dashboard emp-page" data-page-workspace data-emp-projects>
    <header class="emp-hero">
     <div class="emp-hero-main">
       <span class="emp-kicker">PROJECTS &amp; TASKS</span>
@@ -101,7 +102,7 @@
     <div class="pagination" data-dept-pager></div>
   </section>
 
-  <dialog class="emp-dialog emp-dialog-wide" data-view-dialog aria-labelledby="view-title">
+  <section class="workspace-page" data-view-dialog aria-labelledby="view-title" hidden>
     <div class="emp-manage">
       <div class="emp-dialog-head">
         <div>
@@ -111,9 +112,9 @@
       </div>
       <div class="emp-manage-body" data-view-body></div>
     </div>
-  </dialog>
+  </section>
 
-  <dialog class="emp-dialog emp-dialog-wide" data-manage-dialog aria-labelledby="manage-title">
+  <section class="workspace-page" data-manage-dialog aria-labelledby="manage-title" hidden>
     <div class="emp-manage">
       <div class="emp-dialog-head">
         <div>
@@ -124,9 +125,9 @@
       </div>
       <div class="emp-manage-body" data-manage-body></div>
     </div>
-  </dialog>
+  </section>
 
-  <dialog class="emp-dialog emp-dialog-wide" data-project-dialog aria-labelledby="project-dialog-title">
+  <section class="workspace-page" data-project-dialog aria-labelledby="project-dialog-title" hidden>
     <form data-project-form>
       <div class="emp-dialog-head">
         <div>
@@ -135,12 +136,14 @@
         </div>
         <button type="button" class="button button-secondary" data-project-close aria-label="Close new project">Close</button>
       </div>
+      <div class="project-form-heading"><span>01</span><div><h3>Project details</h3><p>Name and describe the work.</p></div></div>
       <label>Project name
         <input class="control" type="text" name="name" maxlength="255" required>
       </label>
       <label>Description <span class="emp-optional">Optional</span>
         <textarea class="control" name="description" rows="3"></textarea>
       </label>
+      <div class="project-form-heading"><span>02</span><div><h3>Team and schedule</h3><p>Choose the departments, lead, dates, and members.</p></div></div>
       <fieldset class="emp-fieldset" data-dept-field>
         <legend>Departments</legend>
         <div class="emp-check-list" data-dept-list></div>
@@ -184,7 +187,7 @@
         <button type="submit" class="button button-primary" data-project-submit>Create project</button>
       </div>
     </form>
-  </dialog>
+  </section>
 
   <dialog class="emp-dialog" data-department-dialog aria-labelledby="department-dialog-title">
     <form data-department-form>
@@ -232,7 +235,7 @@
 @endsection
 @push('scripts')
 <script src="{{ asset('js/employee/common.js') }}" defer></script>
-<script src="{{ asset('js/employee/manage.js') }}" defer></script>
+<script src="{{ asset('js/employee/manage.js') }}?v=3" defer></script>
 <script src="{{ asset('js/employee/projects.js') }}" defer></script>
 <script src="{{ asset('js/employee/department-settings.js') }}" defer></script>
 @endpush

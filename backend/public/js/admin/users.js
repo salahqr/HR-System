@@ -132,7 +132,6 @@
     wrap.append(ui.element("strong", {}, roleLabel(person.role)));
     const capabilities = [];
     if (person.is_head_of_department || person.headed_departments_exists) capabilities.push("Department head");
-    if (person.is_project_manager || person.led_projects_exists) capabilities.push("Project manager");
     if (capabilities.length) {
       const badges = ui.element("div", { className: "account-capabilities" });
       capabilities.forEach((label) => badges.append(ui.element("span", { className: "account-capability" }, label)));
@@ -239,7 +238,7 @@
         : actorRole() === "admin"
           ? "New accounts must change their password at first sign-in. Only Admins can assign HR supervisor access."
           : "New accounts must change their password at first sign-in. Supervisor access is assigned by an Admin.";
-    dialog.showModal();
+    window.WorkspacePage.open(dialog);
   }
 
   async function withDepartmentHeadStatus(person) {
@@ -329,7 +328,7 @@
 
   const openCreate = pageRoot.querySelector("[data-open-create]");
   if (openCreate) openCreate.addEventListener("click", () => setFormMode(null));
-  pageRoot.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => dialog.close()));
+  pageRoot.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => window.WorkspacePage.close(dialog)));
   [nameInput, jobInput].forEach((input) => input.addEventListener("input", () => {
     window.clearTimeout(debounce);
     debounce = window.setTimeout(() => { page = 1; load(); }, 280);
@@ -372,7 +371,7 @@
     try {
       if (editing) await api.put(`/user/users/${encodeURIComponent(editing.id)}`, payload);
       else await api.post("/user/users", payload);
-      dialog.close();
+      window.WorkspacePage.close(dialog);
       ui.notify(editing ? "Employee record updated." : "Employee account created.");
       page = 1;
       await load();

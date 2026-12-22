@@ -28,7 +28,6 @@
           <div><span>Active departments</span><strong data-metric="departments">—</strong></div>
           <div><span>Without a department head</span><strong data-metric="without-head">—</strong></div>
           <div><span>Face enrollment needed</span><strong data-metric="face-enrollment">—</strong></div>
-          <div><span>Open projects</span><strong data-metric="projects">—</strong></div>
         </div>
       </div>
     </section>

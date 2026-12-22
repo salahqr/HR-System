@@ -16,10 +16,8 @@ and user UUID are written to the configured MySQL face database.
    - `MiniFASNetV2.onnx`
 3. Configure the service environment using `.env.example` as a key list. Do not
    copy the uploaded `.env` or commit secrets.
-4. Set `FACE_SERVICE_URL`, `FACE_SERVICE_TOKEN`, and
-   `FACERECOGNITION_WEBHOOK_SECRET` in Laravel's environment. The Python
-   service's `FACE_SERVICE_TOKEN` must match Laravel's token; the webhook
-   signing secret must match Laravel's webhook secret.
+4. Set `FACE_SERVICE_URL` and `FACE_SERVICE_TOKEN` in Laravel's environment.
+   The Python service's `FACE_SERVICE_TOKEN` must match Laravel's token.
 5. Keep the same MySQL database used by existing face enrollments. The service
    creates the `face_embeddings` table on first use.
 6. Start Laravel on port 8000, then run:
@@ -37,12 +35,11 @@ works even when the app is hosted remotely.
 
 - Laravel calls `POST /enroll` with `X-Face-Secret`, the employee's UUID, and
   five `data:image/jpeg;base64,...` frames. The service stores the vector and
-  posts a signed `{"user_id":"…","status":"enrolled"}` callback.
+  returns `{"status":"enrolled"}` synchronously.
 - Laravel calls `POST /recognize` with `X-Face-Secret` and five frames. For an
   authenticated profile scan it also sends `expected_user_id`; a different
   recognized employee is rejected without recording attendance.
-- The service signs its Laravel callback body with HMAC-SHA256 in `X-Signature`.
-  Login-page scans have no expected user and can record attendance for the
+- Login-page scans have no expected user and can record attendance for the
   recognized employee; authenticated scans are restricted to the account.
 - `/health` reports service liveness only. It does not expose credentials or
   employee data.

@@ -2,7 +2,7 @@
 
 This bundle combines the supplied Laravel 12 backend with the updated TERVIQ
 public site, authentication screens, Admin and HR workspace, employee
-workspace, department-head project tools, styles, scripts, and web/API routes.
+workspace, performance and salary pages, styles, scripts, and web/API routes.
 It is a complete source project, not only a frontend drop-in.
 
 ## Setup
@@ -54,12 +54,15 @@ routes with `php artisan route:list --path=api`.
 | `/admin/dashboard` | Admin dashboard |
 | `/admin/dashboard-original` | Preserved original Admin dashboard |
 | `/hr/dashboard` | HR dashboard |
-| `/employee/dashboard` | Employee attendance, department, projects, and assigned tasks |
+| `/employee/dashboard` | Employee attendance, department, leave, salary, and appraisals |
+| `/employee/appraisals` | Published employee performance reviews |
 | `/admin/users` and `/admin/users/{id}` | Employee directory and profile |
 | `/admin/departments` | Department list, settings, and searchable head selector |
 | `/admin/attendance` | Attendance records and corrections |
 | `/admin/leave-requests` | Leave request decisions |
-| `/admin/projects` and `/admin/projects/{id}` | Projects, members, and tasks |
+| `/admin/appraisals` | Create and publish employee performance reviews |
+| `/admin/salaries` | Salary records and change history (Admin and HR supervisors) |
+| `/admin/holidays` | Company holidays (Admin and HR supervisors) |
 | `/admin/discipline` | Warnings and strikes |
 
 The `/admin/users/create` URL opens the employee creation dialog. Unknown web
@@ -69,10 +72,10 @@ URLs return the branded 404 page.
 
 - Admins open the Admin dashboard and can manage all supported records.
 - HR users open the HR dashboard. HR supervisor access is assigned by Admins.
-- Employees open their personal workspace and can view assigned projects and
-  update the status of tasks assigned to them.
-- Department heads keep their normal account role. They can manage projects
-  only for departments whose `head_id` points to their account.
+- Employees open their personal workspace and can view their salary and
+  appraisals published by HR.
+- Department heads keep their normal account role and can manage department
+  settings for departments whose `head_id` points to their account.
 - Assigning a department head accepts any active account and does not change
   that person's own `department_id`.
 - Web views are page shells, not an authorization boundary. API middleware and
@@ -91,19 +94,14 @@ clears `must_change_password`, and consumes the code.
 
 ## API routes included
 
-The project/task controller routes are registered in `routes/api.php`:
-
-- Projects: `/api/projects`, `/api/projects/my`, `/api/projects/{project}`,
-  project status/archive/restore, and project member add/remove.
-- Tasks: `/api/tasks/my`, project task list/create, task update/status/archive.
+- Appraisal routes support listing, drafting, publishing, and employee review history.
+- Salary routes support current salary lists, dated salary changes, and change history.
+- Holiday routes support listing, editing, archiving, and restoring company dates.
 - Department edits use `PUT /api/departments/{department}`.
 - Identity includes `must_change_password`, `is_supervisor`,
   `is_head_of_department`, and `headed_department_ids`.
-- Department-head user search is limited to the departments they head.
-- Project leads can search active accounts only inside departments they lead.
-
-The project screens use real API responses and display errors rather than
-inventing sample records.
+- Project/task screens and API operations are removed. Historical database
+  migrations remain so existing installations can keep their stored records.
 
 ## Data and operational notes
 
@@ -112,8 +110,8 @@ inventing sample records.
 - Working-day values use three-letter lowercase day names (`mon`, `tue`, etc.),
   matching leave calculations.
 - Records are archived rather than permanently deleted.
-- Salary is employee record data; payroll, payslips, and deductions are not
-  included.
+- Salary changes are recorded with effective date and reason; payroll,
+  payslips, and deductions are not included.
 - Individual profile leave-history filtering and editing of warning/strike
   records are not included because the supplied API does not provide those
   operations. Warning/strike create and revoke actions remain available where

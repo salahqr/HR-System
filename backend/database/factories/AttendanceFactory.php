@@ -23,7 +23,7 @@ class AttendanceFactory extends Factory
             'date' => $this->faker->date(),
             'come_in' => $this->faker->dateTimeThisMonth(),
             'get_out' => $this->faker->dateTimeThisMonth(),
-            'status' => $this->faker->randomElement(['present', 'late', 'absent', 'on_leave', 'holiday']),
+            'status' => $this->faker->randomElement(['present', 'late', 'absent', 'on_leave', 'incomplete']),
             'verification_method' => $this->faker->randomElement(['face', 'manual']),
             'edited_by' => User::factory(),
             'edit_reason' => $this->faker->sentence(),

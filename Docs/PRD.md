@@ -2,7 +2,7 @@
 
 # PresenceHR: HR & Attendance System (Face-Recognition Attendance and Project Tracking)
 
-Version 2. Updated to match the built system.
+Version 3. Updated for the current working copy.
 
 ---
 
@@ -18,6 +18,7 @@ The system handles:
 - Leave requests and balances
 - Warnings and strikes
 - Project and task tracking, with file attachments
+- Salary history and performance appraisals
 - Reports (view-only statistics)
 - Company settings set by the Admin
 
@@ -29,7 +30,7 @@ The system handles:
 
 ### 1.2 Non-Goals (v1)
 - Payroll, payslips, and salary deductions (removed from the project)
-- Recruiting, onboarding, performance reviews, and benefits
+- Recruiting, onboarding, and benefits
 - Contract dates and documents, employee manager field, overtime, timesheets
 - Multi-company support
 - Native mobile apps (the web app must work in mobile browsers)
@@ -77,15 +78,15 @@ The system handles:
   - HR supervisor: can also edit HR users and admin records.
   - Anyone editing their own account: personal fields only (phone, address, password).
 - Archiving a user keeps their history and blocks login. Nothing is permanently deleted.
-- One profile page shows the full information. Tabs: Info, Salary, Strikes, Leave, Attendance. Only the allowed fields are editable.
+- One profile page shows the full information. The profile brings together personal information, salary history, warnings and strikes, leave, and attendance where available. Only the allowed fields are editable.
 - The employee directory is for HR and Admin. Employees have no access. Admin sees HR users and HR sees employees, scoped by role.
 - Each employee sees their own salary on their dashboard and profile.
 
 ### 3.4 Face Enrollment and Face Service
 - Face recognition runs in a separate Python service (OpenCV YuNet to detect, SFace to recognize). It has its own database with one table: user id and face embedding. Raw images are not stored.
 - Only Laravel talks to the Python service. Laravel is the only one that reads and writes the main database.
-- **Enroll:** Laravel calls the Python service, which opens the camera and captures the face and stores the embedding under the user id. Enrollment is asynchronous: Laravel does not wait, and Python calls a Laravel webhook when it finishes. Laravel then sets `face_enrolled_at` on the user.
-- **Recognize:** the Python service opens the camera, sees a face, compares it with the stored embeddings, and sends the matched user id to Laravel. Laravel applies all the time rules.
+- **Enroll:** Laravel sends the captured frames to the Python service and waits for liveness checks and embedding storage to finish. On success, Python returns `enrolled`; Laravel then sets `face_enrolled_at`. Errors are returned before Laravel changes the account status.
+- **Recognize:** Laravel sends browser-captured frames to the Python service, receives a match result, and applies the match threshold and all attendance time rules.
 - Enrollment requires a quality check: single face, adequate lighting, face not too small. The user gives consent before enrollment.
 - **Liveness (anti-spoofing):** the Python service runs a MiniFASNet liveness check on every camera frame before a face is recognized. A printed photo, a phone screen, or a replayed video is rejected as not live, and no attendance is recorded. Liveness runs at enrollment too, so a fake face can never be enrolled.
 - Liveness is shown at login for the evaluation demo. The camera view shows the live/fake result, so it is clear the check works.
@@ -96,7 +97,7 @@ The system handles:
 - One attendance row per person per working day: come in, get out, break minutes, last scan time, status, and verification method.
 - Breaks are calculated from camera out and in scans, or entered by HR.
 - **Status** is calculated by Laravel and stored: **Present** (on time, within start time plus grace period), **Late** (after that), **Absent** (no check-in and no approved leave by end of day), **On leave** (approved leave), **Incomplete** (checked in but no check-out).
-- Non-working days and holidays are never marked Absent.
+- Non-working days and active company holidays are never marked Absent, and face scans on holidays are ignored.
 - The employee sees the result on their dashboard and in their attendance history.
 - HR can correct any row, with a reason. The row is then marked as manual, and the editor is recorded.
 - Fallback: if face recognition fails or is down, HR can record attendance manually.
@@ -105,7 +106,7 @@ The system handles:
 
 ### 3.6 Leave Requests
 - Leave type: **medical** or **normal**. Leave kind: **full day** (a date range) or **early** (one day with a leave time).
-- Each employee has a yearly allowance and a used counter per type. Remaining leave is the allowance minus used. The used counter updates when a request is approved.
+- Each employee has a yearly allowance per type. Approved and pending requests reserve balance for the calendar year of their start date; cancelled and rejected requests do not count. Requests cannot cross calendar years. Early leave is charged by the fraction of an eight-hour workday remaining after the requested departure time.
 - Employee requests leave with dates and an optional note. They can cancel while it is pending.
 - Statuses: pending, approved, rejected, cancelled. The decider is recorded, with an optional comment.
 - Nobody approves their own request. HR decides employees' requests. A supervisor HR or the Admin decides HR users' requests.
@@ -148,7 +149,7 @@ The system handles:
 - Every status change, task update, member change, and reassignment is recorded with who, what, and when.
 
 ### 3.9 Reports
-- HR sees one view-only Reports page with graphs and a data table: attendance (late and absent counts), leave, warnings and strikes, and projects.
+- HR dashboard summaries show attendance, leave, discipline, and project information. A dedicated Reports page remains a future item.
 - Filters by department and date range. No exports in v1.
 
 ### 3.10 Company Settings (Admin)
@@ -158,10 +159,14 @@ The system handles:
 - **Admin:** HR accounts and company settings.
 - **HR:** the landing workspace after login: quick actions (add employee, issue warning or strike), who came in and who is not in today, pending leave requests, and revoking warnings and strikes.
 - **Employee:** summary cards (today's attendance, leave balance, open strikes, own salary, projects) and recent leave requests. Clicking a project opens its details.
-- **Employee pages:** Dashboard, Projects, Profile. The Projects page keeps three levels apart: normal employee, project lead, and department head.
+- **Employee pages:** Dashboard, Projects, My appraisals, Profile. The Projects page keeps three levels apart: normal employee, project lead, and department head.
 
-### 3.12 Landing Page
-- A public page that tells the story of PresenceHR and links to login. All pages share one stylesheet (colors, one font family, spacing).
+### 3.12 Salary Management and Appraisals
+- Salary management shows current salaries and department totals. A salary change records the previous amount, new amount, effective date, reason, and editor.
+- Appraisals record a review period, rating, achievements, improvements, and goals. Reviews can be draft or published. Employees can view their published appraisals on their own page.
+
+### 3.13 Landing Page
+- A public page that tells the story of PresenceHR and links to login. Pages share a color palette, typography, and spacing through shared CSS variables and feature styles.
 
 ---
 
@@ -181,7 +186,7 @@ The system handles:
 | Warnings and strikes     | Issue / revoke for HR and employees      | Issue / revoke for employees             | Issue / revoke for everyone below Admin | View own                                                              |
 | Projects                 | None                                     | Create / edit / archive / assign all     | Same as HR                              | Department head: own departments. Others: view (see 4.1)              |
 | Tasks                    | None                                     | Manage all                               | Manage all                              | Department head and lead: all tasks in the project. Member: own tasks |
-| Reports                  | None                                     | View all                                 | View all                                | None                                                                  |
+| Reports (planned)        | None                                     | Future dedicated page                    | Future dedicated page                  | None                                                                  |
 | Dashboard                | Admin dashboard                          | HR workspace                             | HR workspace                            | Personal only                                                         |
 
 ### 4.1 Project visibility rule

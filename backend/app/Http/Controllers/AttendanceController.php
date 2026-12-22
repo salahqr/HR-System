@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Attendance;
 use App\Models\Department;
+use App\Models\Holiday;
+use App\Models\LeaveRequest;
 use App\Models\User;
 use App\Services\AccountNotificationService;
 use App\Services\FaceRecognitionService;
@@ -330,13 +332,26 @@ class AttendanceController extends Controller
             : Carbon::now('UTC');
         $local = $now->copy()->setTimezone($department->timezone);
 
+        if (Holiday::isActiveOn($local->toDateString())) {
+            return ['result' => 'ignored: company holiday'];
+        }
+
         $workingDays = array_map('strtolower', (array) ($department->working_days ?? []));
 
         if (!in_array(strtolower($local->format('D')), $workingDays, true)) {
             return ['result' => 'ignored: not a working day'];
         }
 
-        $result = DB::transaction(function () use ($user, $department, $now, $local) {
+        $earlyLeave = LeaveRequest::where('user_id', $user->id)
+            ->where('status', 'approved')
+            ->where('leave_kind', 'early')
+            ->whereDate('start_date', $local->toDateString())
+            ->first(['leave_time']);
+        $earlyLeaveCutoff = $earlyLeave
+            ? Carbon::parse($local->toDateString() . ' ' . $earlyLeave->leave_time, $department->timezone)
+            : null;
+
+        $result = DB::transaction(function () use ($user, $department, $now, $local, $earlyLeaveCutoff) {
 
             // Create the row if the scheduled job missed this user. firstOrCreate plus the
             // unique index (user_id, date) means two scans at once cannot make two rows.
@@ -358,6 +373,13 @@ class AttendanceController extends Controller
                 if (abs($lastScan->diffInSeconds($now)) < 60) {
                     return 'ignored: duplicate scan';
                 }
+            }
+
+            // After the approved departure time, a later scan must not look like
+            // a new check-in or the start of another break.
+            if ($earlyLeaveCutoff && $local->greaterThanOrEqualTo($earlyLeaveCutoff)
+                && ($attendance->come_in === null || $attendance->get_out !== null)) {
+                return 'ignored: approved early leave';
             }
 
             if ($attendance->come_in === null) {

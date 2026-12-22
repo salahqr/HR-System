@@ -4,9 +4,10 @@
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin/project-common.css') }}">
 <link rel="stylesheet" href="{{ asset('css/admin/projects.css') }}">
+<link rel="stylesheet" href="{{ asset('css/presence-page-palette.css') }}?v=3">
 @endpush
 @section('content')
-<section class="project-blocker" data-projects-page data-project-route-template="{{ route('terviq.admin.projects.show', ['id' => '__TERVIQ_PROJECT_ID__']) }}">
+<section class="project-blocker" data-page-workspace data-projects-page data-project-route-template="{{ route('terviq.admin.projects.show', ['id' => '__TERVIQ_PROJECT_ID__']) }}">
   <div class="page-heading">
     <div><h1>Projects</h1><p>Keep project ownership, department scope and delivery together.</p></div>
     <button class="button" type="button" data-open-project hidden>New project</button>
@@ -24,15 +25,17 @@
     <div class="table-wrap" data-projects-table></div>
     <div class="pagination" data-projects-pagination></div>
   </section>
-  <dialog class="app-dialog" data-project-dialog aria-labelledby="project-dialog-title">
+  <section class="workspace-page" data-project-dialog aria-labelledby="project-dialog-title" hidden>
     <form class="dialog-form" data-project-form>
-      <header class="dialog-header"><h2 id="project-dialog-title" data-project-dialog-title>New project</h2><button class="icon-button" type="button" data-close-project aria-label="Close">×</button></header>
+      <header class="dialog-header"><h2 id="project-dialog-title" data-project-dialog-title>New project</h2><button class="button button-secondary" type="button" data-close-project>Back to projects</button></header>
       <div class="dialog-body">
         <div class="form-grid">
+          <div class="project-form-heading span-all"><span>01</span><div><h3>Project details</h3><p>Name and describe the work, then set its dates.</p></div></div>
           <label class="field span-all"><span class="field-label">Project name</span><input class="control" name="name" required maxlength="255"></label>
           <label class="field span-all"><span class="field-label">Description</span><textarea class="control" name="description" rows="3"></textarea></label>
           <label class="field"><span class="field-label">Start date</span><input class="control" name="start_date" type="date" required></label>
           <label class="field"><span class="field-label">Due date</span><input class="control" name="due_date" type="date" required></label>
+          <div class="project-form-heading span-all"><span>02</span><div><h3>Project team</h3><p>Choose departments, a lead, and initial members.</p></div></div>
           <label class="field"><span class="field-label">Project lead</span><select class="control" name="lead_id" required><option value="">Choose a department first</option></select></label>
           <label class="field"><span class="field-label">Departments</span><select class="control" name="department_ids" multiple size="5" required aria-describedby="project-department-help"></select><small class="field-help" id="project-department-help">Select one or more departments. The lead and members must belong to the selected departments.</small></label>
           <label class="field span-all" data-project-members-field><span class="field-label">Initial members</span><select class="control" name="member_ids" multiple size="6"></select><small class="field-help">Optional. Project leads are added as members automatically.</small></label>
@@ -54,9 +57,9 @@
       </div>
       <footer class="dialog-footer"><button class="button button-secondary" type="button" data-close-project>Cancel</button><button class="button" type="submit"><span data-project-submit-label>Create project</span></button></footer>
     </form>
-  </dialog>
+  </section>
 </section>
 @endsection
 @push('scripts')
-<script src="{{ asset('js/admin/projects.js') }}" defer></script>
+<script src="{{ asset('js/admin/projects.js') }}?v=2" defer></script>
 @endpush

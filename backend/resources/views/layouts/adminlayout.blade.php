@@ -8,14 +8,16 @@
   <title>@yield('title', config('app.name', 'PresenceHR').' Admin')</title>
 <link rel="icon" type="image/svg+xml" href="{{ asset('images/logo.svg') }}?v=2">
 
-  <link rel="stylesheet" href="{{ asset('css/index.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/index.css') }}?v=3">
   <link rel="stylesheet" href="{{ asset('css/shared.css') }}">
   <link rel="stylesheet" href="{{ asset('css/admin/index.css') }}">
   <link rel="stylesheet" href="{{ asset('css/admin/layout.css') }}">
   <link rel="stylesheet" href="{{ asset('css/admin/page-insights.css') }}">
-  <link rel="stylesheet" href="{{ asset('css/attachments.css') }}">
 
   @stack('styles')
+
+  <link rel="stylesheet" href="{{ asset('css/attachments.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/workspace-page.css') }}?v=4">
 </head>
 
 <body
@@ -34,6 +36,7 @@
     <a class="admin-brand" href="{{ route('terviq.admin.dashboard') }}" data-workspace-home>
       <svg class="brand-mark" viewBox="0 0 40 40" role="img" aria-label="PresenceHR">
         <path
+          class="brand-mark-primary"
           d="M6 21 15 8l6 8 5-7 8 10-8 12-7-8-5 8z"
           fill="none"
           stroke="currentColor"
@@ -41,6 +44,7 @@
           stroke-linejoin="round"
         />
         <path
+          class="brand-mark-accent"
           d="m14 21 5 5 10-12"
           fill="none"
           stroke="currentColor"
@@ -54,7 +58,8 @@
     </a>
 
     <nav class="admin-nav" aria-label="Main menu">
-
+      <section class="admin-nav-group" aria-label="Workspace">
+        <span class="admin-nav-label">Workspace</span>
       <a href="{{ route('terviq.admin.dashboard') }}" data-admin-nav data-dashboard-nav>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <rect x="3" y="3" width="8" height="8" rx="1"/>
@@ -80,6 +85,17 @@
         </svg>
         Departments
       </a>
+      </section>
+
+      <section class="admin-nav-group" aria-label="Attendance and records">
+        <span class="admin-nav-label">Attendance &amp; records</span>
+      <a href="{{ route('terviq.admin.holidays.index') }}" data-admin-nav data-admin-only-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="17" rx="2"/>
+          <path d="M8 2v4m8-4v4M3 10h18M8 14h3m2 0h3m-8 3h3"/>
+        </svg>
+        Holidays
+      </a>
 
       <a href="{{ route('terviq.admin.attendance.index') }}" data-admin-nav>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -104,7 +120,26 @@
         </svg>
         Warnings &amp; strikes
       </a>
+      </section>
 
+      <section class="admin-nav-group" aria-label="People management">
+        <span class="admin-nav-label">People management</span>
+      <a href="{{ route('terviq.admin.appraisals.index') }}" data-admin-nav data-appraisals-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h4"/>
+          <path d="m15 17 1.5 1.5L20 15"/>
+        </svg>
+        Appraisals
+      </a>
+
+      <a href="{{ route('terviq.admin.salaries.index') }}" data-admin-nav data-salaries-nav>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="12" cy="12" r="3"/>
+          <path d="M6 9h.01M18 15h.01"/>
+        </svg>
+        Salaries
+      </a>
+      </section>
       <a href="{{ route('terviq.admin.projects.index', [], false) }}" data-admin-nav data-project-nav>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
@@ -113,13 +148,6 @@
         <span>Projects</span>
       </a>
 
-      <label class="admin-mode-picker" data-admin-mode-picker hidden>
-        <span>Switch view</span>
-        <select class="control" data-admin-mode-select aria-label="Switch to another PresenceHR view">
-          <option value="/hr/dashboard">HR dashboard</option>
-          <option value="/employee/dashboard?mode=personal">Personal employee view</option>
-        </select>
-      </label>
 
     </nav>
 
@@ -144,26 +172,24 @@
     </svg>
 
     <div class="admin-sidebar-bottom">
-
-      <button type="button" class="button button-quiet sidebar-logout" data-logout>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M10 17l5-5-5-5"/>
-          <path d="M15 12H3"/>
-          <path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>
-        </svg>
-        <span data-button-label>Log out</span>
-      </button>
-
-      <div class="admin-user-mini">
-        <span class="admin-avatar" data-user-initials aria-hidden="true">…</span>
-        <span>
-          <strong data-user-name>Loading account…</strong>
-          <small data-user-role>Checking access</small>
-        </span>
-      </div>
-
+      <details class="sidebar-account">
+        <summary class="sidebar-account-trigger">
+          <span class="admin-avatar" data-user-initials aria-hidden="true">…</span>
+          <span class="sidebar-account-name"><strong data-user-name>Loading account…</strong><small data-user-role>Checking access</small></span>
+          <svg class="sidebar-account-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+        </summary>
+        <div class="sidebar-account-menu">
+      <label class="admin-mode-picker" data-admin-mode-picker hidden>
+        <span>Switch view</span>
+        <select class="control" data-admin-mode-select aria-label="Switch to another PresenceHR view">
+          <option value="/hr/dashboard">HR dashboard</option>
+          <option value="/employee/dashboard?mode=personal">Personal employee view</option>
+        </select>
+      </label>
+          <button type="button" class="button button-quiet sidebar-logout" data-logout>Log out</button>
+        </div>
+      </details>
     </div>
-
   </aside>
 
   <div class="admin-main">
@@ -250,12 +276,14 @@
 
 <script src="{{ asset('js/api.js') }}" defer></script>
 <script src="{{ asset('js/shared.js') }}" defer></script>
-<script src="{{ asset('js/attachment-ui.js') }}" defer></script>
 <script src="{{ asset('js/admin/sidebar-wave.js') }}" defer></script>
 <script src="{{ asset('js/admin/layout.js') }}" defer></script>
+
 <script src="{{ asset('js/admin/page-insights.js') }}" defer></script>
 
-@stack('scripts')
+<script src="{{ asset('js/attachment-ui.js') }}" defer></script>
+  <script src="{{ asset('js/workspace-page.js') }}?v=1" defer></script>
+  @stack('scripts')
 
 </body>
 </html>

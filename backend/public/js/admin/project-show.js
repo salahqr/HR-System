@@ -303,7 +303,7 @@
       const label = [user.name, user.job_title, user.department_name].filter(Boolean).join(" · ");
       select.append(ui.element("option", { value: user.id }, label));
     });
-    memberDialog.showModal();
+    window.WorkspacePage.open(memberDialog);
   }
 
   async function removeMember(member, button) {
@@ -338,7 +338,7 @@
       taskForm.elements.assignee_id.value = taskEditing.assignee_id || "";
       taskForm.elements.due_date.value = String(taskEditing.due_date || "").slice(0, 10);
     }
-    taskDialog.showModal();
+    window.WorkspacePage.open(taskDialog);
     if (button) ui.setBusy(button, false);
   }
 
@@ -428,8 +428,8 @@
   });
   root.querySelector("[data-add-member]").addEventListener("click", () => openMemberDialog().catch(showError));
   root.querySelector("[data-create-task]").addEventListener("click", () => openTaskForm(null));
-  root.querySelectorAll("[data-close-task]").forEach((button) => button.addEventListener("click", () => taskDialog.close()));
-  root.querySelectorAll("[data-close-member]").forEach((button) => button.addEventListener("click", () => memberDialog.close()));
+  root.querySelectorAll("[data-close-task]").forEach((button) => button.addEventListener("click", () => window.WorkspacePage.close(taskDialog)));
+  root.querySelectorAll("[data-close-member]").forEach((button) => button.addEventListener("click", () => window.WorkspacePage.close(memberDialog)));
   memberForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!memberForm.reportValidity()) return;
@@ -437,7 +437,7 @@
     ui.setBusy(button, true, "Adding…");
     try {
       await api.post(`/projects/${encodeURIComponent(projectId)}/members`, { user_id: memberForm.elements.user_id.value });
-      memberDialog.close();
+      window.WorkspacePage.close(memberDialog);
       ui.notify("Project member added.");
       await loadProject();
     } catch (error) {
@@ -484,7 +484,7 @@
       } else if (selectedFiles.length) {
         partialMessage = "Task created, but files could not be attached because the API did not return the task ID. The task was not created again; use its Attach files control after refreshing.";
       }
-      taskDialog.close();
+      window.WorkspacePage.close(taskDialog);
       if (partialMessage) ui.notify(partialMessage, true);
       else ui.notify(taskEditing ? "Task updated." : (selectedFiles.length ? "Task created with files." : "Task created."));
       taskEditing = null;

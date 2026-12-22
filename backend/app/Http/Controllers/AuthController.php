@@ -18,6 +18,34 @@ class AuthController extends Controller
 {
     public function login(Request $request): JsonResponse
     {
+        // Staff portal: employee + HR only. Admin is rejected here.
+        return $this->attemptLogin($request, ['hr', 'employee']);
+    }
+
+    public function adminLogin(Request $request): JsonResponse
+    {
+        // Admin portal: admin only.
+        return $this->attemptLogin($request, ['admin']);
+    }
+
+    /**
+     * Normalize the DB role into a portal role.
+     */
+    private function portalRole(?string $role): string
+    {
+        return match ($role) {
+            'admin' => 'admin',
+            'hr', 'supervisor_hr', 'hr_supervisor' => 'hr',
+            'employee', 'department_head' => 'employee',
+            default => '',
+        };
+    }
+
+    /**
+     * Shared login logic. $allowedRoles is decided by the endpoint, never by the client.
+     */
+    private function attemptLogin(Request $request, array $allowedRoles): JsonResponse
+    {
         $credentials = $request->validate([
             'email'    => ['required', 'email'],
             'password' => ['required', 'string'],
@@ -29,12 +57,26 @@ class AuthController extends Controller
             return response()->json(['message' => 'Email or password is wrong'], 401);
         }
 
-        $minutes = $this->guard()->factory()->getTTL(); 
+        $role = $this->portalRole($this->guard()->user()?->role);
+
+        if (!in_array($role, $allowedRoles, true)) {
+            // Credentials were correct, but this account does not belong to this portal.
+            // Invalidate the token that was just issued and do not set the cookie.
+            $this->guard()->logout();
+
+            return response()->json([
+                // Same message as a wrong password so the portal does not reveal which accounts exist.
+                'message' => 'Email or password is wrong',
+            ], 401)->withoutCookie('token');
+        }
+
+        $minutes = $this->guard()->factory()->getTTL();
 
         return response()
-            ->json(["msg"=>"login seccssfull"]) 
+            ->json(['message' => 'Login successful', 'role' => $role])
             ->cookie('token', $token, $minutes, '/', null, app()->isProduction(), true, false, 'lax');
     }
+
 
     public function firstLoginPassword(Request $request): JsonResponse
     {
@@ -239,7 +281,6 @@ public function me(): JsonResponse
             'is_supervisor' => (bool) $user->is_supervisor,
             'is_head_of_department' => $user->headedDepartments()->exists(),
             'headed_department_ids' => $user->headedDepartments()->pluck('id')->all(),
-            'is_project_manager' => $user->ledProjects()->exists(),
             'face_enrolled_at' => $user->face_enrolled_at,
             'must_change_password' => (bool) $user->must_change_password,
         ]

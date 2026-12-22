@@ -64,12 +64,6 @@ class User extends Authenticatable implements JWTSubject
             ->whereNull('archived_at');
     }
 
-    public function ledProjects(): HasMany
-    {
-        return $this->hasMany(Project::class, 'lead_id')
-            ->whereNull('archived_at');
-    }
-
     public function warnings(): HasMany
     {
         return $this->hasMany(Warning::class);
@@ -97,6 +91,10 @@ class User extends Authenticatable implements JWTSubject
         return $this->hasMany(Attendance::class);
     }
 
+    public function appraisalsAsEmployee(): HasMany { return $this->hasMany(Appraisal::class, 'employee_id'); }
+    public function appraisalsAsReviewer(): HasMany { return $this->hasMany(Appraisal::class, 'reviewer_id'); }
+    public function salaryChanges(): HasMany { return $this->hasMany(SalaryChange::class); }
+
     public function isHrOrAbove(): bool
     {
         return in_array($this->role, ['hr', 'admin'], true);
@@ -114,5 +112,11 @@ class User extends Authenticatable implements JWTSubject
             'hr' => $this->is_supervisor || $target->role === 'employee',
             default => false,
         };
+    }
+
+    public function ledProjects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'lead_id')
+            ->whereNull('archived_at');
     }
 }

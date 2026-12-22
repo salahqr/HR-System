@@ -1,0 +1,22 @@
+.sign-in-page .auth-card { border-radius: 20px; }
+.sign-in-page .auth-role-caption {
+  display: inline-flex; margin-bottom: 12px; color: #32669d;
+  font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+}
+.sign-in-page .auth-lead { color: #526579; }
+.sign-in-page .auth-form .button { min-height: 46px; }
+.sign-in-page .auth-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.sign-in-page .auth-side { background: linear-gradient(145deg, #14283a, #1c4051); }
+.sign-in-page .auth-story .eyebrow { color: #a5d9d0; }
+.admin-sign-in .auth-side { background: linear-gradient(145deg, #17263b, #283e5d); }
+.sign-in-story-copy { max-width: 540px; margin-block: auto; padding-block: 40px; }
+.sign-in-eyebrow { color: #a9c9f0; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.sign-in-story-copy h1 { margin: 14px 0; color: #fff; font-size: clamp(36px, 4vw, 58px); line-height: 1.1; letter-spacing: -.045em; }
+.sign-in-story-copy p { max-width: 430px; color: #c2d2e4; line-height: 1.7; }
+.admin-story-details { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.admin-story-details span { padding: 7px 12px; border: 1px solid #55708e; border-radius: 20px; color: #d4e3f4; font-size: 12px; }
+.sign-in-preview-note { margin: 10px 0 0; color: #66788a; font-size: 12px; }
+.admin-sign-in .auth-divider, .admin-sign-in .view-switch { display: none; }
+@media (max-width: 760px) {
+  .sign-in-story-copy { padding-block: 20px; }
+}

@@ -630,6 +630,15 @@
                 }
             }
 
+            if (currentUser() && String(currentUser().id) === String(person.id)) {
+                document.title = "My profile | PresenceHR";
+                const heading = root.querySelector(".profile-page-heading h1");
+                if (heading) heading.textContent = "My profile";
+                const eyebrow = root.querySelector(".profile-page-heading .profile-eyebrow");
+                if (eyebrow) eyebrow.textContent = "MY ACCOUNT";
+                const description = root.querySelector(".profile-page-heading p");
+                if (description) description.textContent = "View your account details and attendance.";
+            }
             root.querySelector("[data-profile-name]").textContent =
                 person.name || "Unnamed employee";
 

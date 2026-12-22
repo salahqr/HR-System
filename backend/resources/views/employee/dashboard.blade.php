@@ -6,30 +6,22 @@
 <link rel="stylesheet" href="{{ asset('css/employee.css') }}">
 @endpush
 @section('content')
-<section class="role-dashboard emp-page" data-emp-dashboard data-projects-url="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : [], false) }}">
+<section class="role-dashboard emp-page" data-emp-dashboard>
     <header class="emp-hero">
     <div class="emp-hero-main">
       <span class="emp-kicker">YOUR WORKDAY</span>
       <h1 data-greeting>Welcome back</h1>
-      <p>Here is your work summary.</p>
+      <p>Attendance, leave, salary and performance in one place.</p>
       <div class="emp-badges emp-chips" data-role-chips hidden></div>
     </div>
     <span class="emp-date" data-date></span>
   </header>
 
-  <div class="emp-toolbar">
-    @include('employee.partials.nav', ['active' => 'dashboard'])
-    <div class="emp-management-actions" data-dashboard-actions hidden>
-      <a class="button emp-action" data-dashboard-project-create hidden href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal', 'create' => 1] : ['create' => 1], false) }}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        <span>Add project</span>
-      </a>
-      <a class="button button-secondary emp-action" data-dashboard-department-settings hidden href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal', 'edit_department' => 1] : ['edit_department' => 1], false) }}#department">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6"/></svg>
-        <span>Update department</span>
-      </a>
+  @unless(request()->query('mode') === 'admin-preview')
+    <div class="emp-toolbar">
+      @include('employee.partials.nav', ['active' => 'dashboard'])
     </div>
-  </div>
+  @endunless
   
   <div class="notice notice-error" data-access-error role="alert" hidden></div>
   <div class="notice notice-error" data-error role="alert" hidden></div>
@@ -76,18 +68,9 @@
       <p class="emp-card-note" data-open-warnings>Checking your warnings…</p>
     </article>
 
-    <article class="emp-card">
-      <div class="emp-card-top">
-        <span class="emp-icon emp-icon-accent" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
-        <a class="emp-link" href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}">View projects</a>
-      </div>
-      <p class="emp-card-label">Active projects</p>
-      <p class="emp-value" data-active-projects>--</p>
-      <p class="emp-card-note" data-open-tasks>Checking your tasks…</p>
-    </article>
   </section>
 
-  <section class="emp-grid-3 emp-overview-grid">
+  <section class="emp-grid-2 emp-overview-grid">
     <article class="emp-panel emp-panel-attendance" id="employee-attendance">
       <div class="emp-panel-head">
         <div><span class="emp-panel-kicker">TIME · YOUR RECORD</span><h2>Attendance</h2></div>
@@ -108,23 +91,11 @@
       <div class="emp-foot"><span>Total allowance</span><strong data-leave-total>--</strong></div>
     </article>
 
-    <article class="emp-panel emp-panel-projects" id="employee-projects">
-      <div class="emp-panel-head"><div><span class="emp-panel-kicker">DELIVERY · ACTIVE WORK</span><h2>My projects</h2></div></div>
-      <div data-project-list><p class="emp-muted">Loading projects…</p></div>
-      <div class="emp-foot"><a class="emp-link" href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}">Open all projects</a></div>
+    <article class="emp-panel" id="employee-appraisals">
+      <div class="emp-panel-head"><div><span class="emp-panel-kicker">GROWTH · PERFORMANCE</span><h2>My appraisals</h2></div></div>
+      <div data-appraisal-summary><p class="emp-muted">Loading appraisals…</p></div>
+      <div class="emp-foot"><a class="emp-link" href="{{ route('terviq.employee.appraisals', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}">Open my appraisals</a></div>
     </article>
-  </section>
-
-  {{-- Shown by dashboard.js only for a project lead or a department head. --}}
-  <section class="emp-panel" data-managed-panel hidden>
-    <div class="emp-panel-head">
-      <div>
-        <h2>Projects you manage</h2>
-        <p class="emp-muted">Open one from the Projects page to add tasks or change the team.</p>
-      </div>
-       <a class="button button-secondary" href="{{ route('terviq.employee.projects', request()->query('mode') === 'personal' ? ['mode' => 'personal'] : []) }}">Manage projects</a>
-    </div>
-    <div data-managed-list></div>
   </section>
 
   <section class="emp-panel emp-requests-panel" id="employee-leave-requests">

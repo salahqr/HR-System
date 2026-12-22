@@ -10,7 +10,6 @@ from typing import Annotated
 from uuid import UUID
 
 import cv2
-import httpx
 import mysql.connector
 import numpy as np
 from dotenv import load_dotenv
@@ -28,7 +27,6 @@ YUNET_PATH = MODEL_DIR / "face_detection_yunet_2023mar.onnx"
 SFACE_PATH = MODEL_DIR / "face_recognition_sface_2021dec.onnx"
 MIN_FACE_WIDTH = int(os.getenv("MIN_FACE_WIDTH", "80"))
 COSINE_THRESHOLD = float(os.getenv("COSINE_THRESHOLD", "0.363"))
-LARAVEL_API_URL = os.getenv("LARAVEL_API_URL", "http://127.0.0.1:8000/api").rstrip("/")
 
 app = FastAPI(title="TERVIQ Face Service", version="1.0.0")
 
@@ -181,79 +179,6 @@ def find_user(user_embedding: list[float]) -> tuple[str | None, float]:
 
 
 
-async def call_laravel(endpoint: str, payload: dict) -> dict:
-    secret = os.getenv("FACERECOGNITION_WEBHOOK_SECRET")
-
-    if not secret:
-        raise HTTPException(
-            status_code=503,
-            detail="Laravel webhook signing is not configured"
-        )
-
-    body = json.dumps(
-        payload,
-        separators=(",", ":"),
-        ensure_ascii=False
-    ).encode("utf-8")
-
-    signature = hmac.new(
-        secret.encode("utf-8"),
-        body,
-        "sha256"
-    ).hexdigest()
-
-    url = f"{LARAVEL_API_URL}/{endpoint.lstrip('/')}"
-
-    print("Sending callback to:", url)
-
-    try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
-                url,
-                content=body,
-                headers={
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                    "X-Signature": signature,
-                },
-            )
-
-            print("Laravel status:", response.status_code)
-            print("Laravel response:", response.text)
-
-            response.raise_for_status()
-
-            result = response.json()
-
-            if not isinstance(result, dict):
-                raise HTTPException(
-                    status_code=502,
-                    detail="Laravel returned an invalid callback response"
-                )
-
-            return result
-
-    except httpx.HTTPStatusError as error:
-        print("Laravel HTTP error:", error.response.status_code)
-        print("Laravel error response:", error.response.text)
-
-        raise HTTPException(
-            status_code=502,
-            detail=f"Laravel rejected the callback ({error.response.status_code})"
-        ) from error
-
-    except httpx.RequestError as error:
-        print("Laravel connection error:", repr(error))
-
-        raise HTTPException(
-            status_code=502,
-            detail="Could not connect to Laravel"
-        ) from error
-
-
-    
-
-
 @app.get("/health")
 async def health():
     return {"status": "ok"}
@@ -286,7 +211,7 @@ async def enroll(
     return {
         "status": "enrolled",
         "user_id": str(body.user_id),
-        "message": callback.get("message", "Face enrollment completed."),
+        "message": "Face enrollment completed.",
     }
 
 

@@ -12,12 +12,13 @@ The pages live in folders. Admin and HR share the `admin` folder, so one page is
 
 | Folder           | Pages                                                                                                                           | Used by                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `auth`           | `login`, `forgot`, `reset-password`                                                                                             | Public                                                                     |
+| `auth`           | `login`, `admin-login`, `forgot-password`, `reset-password`                                                                                             | Public                                                                     |
 | `errors`         | `404`                                                                                                                           | Everyone                                                                   |
-| `emp`            | `dashboard`, `profile`, `projects`                                                                                              | Every employee, including department heads and project leads               |
+| `employee`       | `dashboard`, `profile`, `Projects`, `appraisals`                                                                                              | Every employee, including department heads and project leads               |
 | `hr`             | `dashboard`                                                                                                                     | HR and HR supervisor                                                       |
 | `admin`          | `dashboard`                                                                                                                     | Admin                                                                      |
-| `admin` (shared) | `users`, `person-create`, `user-profile`, `attendance`, `department`, `discipline`, `leave-request`, `projects`, `project-show` | Admin, HR, and HR supervisor. The content changes by role (see section 4). |
+| `admin` (shared) | `users`, `person-create`, `user-profile`, `attendance`, `departments`, `discipline`, `leave-requests`, `projects`, `project-show`, `salaries`, `appraisals` | Admin, HR, and HR supervisor. The content changes by role (see section 4). |
+| `admin`          | `holidays`                                                                                                                       | Admin                                                                      |
 
 Rule: one page per job. The page never copies itself per role. The role decides which rows, buttons, and tabs appear, and the server enforces it too.
 
@@ -28,8 +29,8 @@ Rule: one page per job. The page never copies itself per role. The role decides 
 | Page                      | Who      | What is in it                                                                                                                                                                                             |
 | ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Landing**               | Public   | A simple info page: a headline, three short feature points (face attendance, leave, projects), a Login button, and a footer. No sign-up.                                                                  |
-| **`auth/login`**          | Public   | Email and password, and a "Forgot password?" link to the forgot page. The forced password change on first login is a popup. Shows the live/fake liveness result from the camera, for the evaluation demo. |
-| **`auth/forgot`**         | Public   | One email field. The answer is always the same, whether the account exists or not.                                                                                                                        |
+| **`auth/login`**          | Public   | Email and password, and a "Forgot password?" link to the forgot page. First-time password changes are handled during sign-in. Shows the live/fake liveness result from the camera, for the evaluation demo. |
+| **`auth/forgot-password`**         | Public   | One email field. The answer is always the same, whether the account exists or not.                                                                                                                        |
 | **`auth/reset-password`** | Public   | Opened from the email link: new password and confirm password. An expired or used link shows a message and a link back to login.                                                                          |
 | **`errors/404`**          | Everyone | Page not found, with a link back to the user's own dashboard (or to login if signed out).                                                                                                                 |
 
@@ -37,12 +38,14 @@ Rule: one page per job. The page never copies itself per role. The role decides 
 
 ## 3. Pages by folder
 
-### `emp` (Employee)
+The public sign-in entry is `/login`. Admin has a separate `/admin/login` page. Role-specific sign-in pages are also available under `/login/`.
+
+### `employee` (Employee)
 
 | Page                | What is in it                                                                                                                                                                                                                                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`emp/dashboard`** | View only: today's result (Present, Late, or On leave, with the time), leave balances, my warnings and strikes, my salary, and my projects with progress.                                                                                                                                                                                 |
-| **`emp/profile`**   | My full information. I edit only phone, address, password, and face enrollment (first time: consent, camera capture, and whether it succeeded). Everything else is locked. Tabs: Info, Salary, Warnings and strikes (view only), Leave (with a **Request leave** popup and Cancel for pending requests), and Attendance (history by day). |
+| **`emp/profile`**   | My full information. I edit only phone, address, password, and face enrollment (first time: consent, camera capture, and whether it succeeded). Everything else is locked. Tabs: Info, Salary, Warnings and strikes (view only), Leave (with a **Request leave** dialog and Cancel for pending requests), and Attendance (history by day). |
 | **`emp/projects`**  | The employee's project list, with a progress bar and an overdue flag on each. Opening one goes to the project details. What appears depends on the person (section 4).                                                                                                                                                                    |
 
 ### `hr` and `admin` dashboards
@@ -56,22 +59,31 @@ Rule: one page per job. The page never copies itself per role. The role decides 
 
 | Page                      | What is in it                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`admin/users`**         | The people list. Stats cards, search by name or email, a status filter (Active or Archived), 10 per page, and a Face column (Enrolled or Not enrolled). Each row has Archive or Restore and Reset password. **Add** goes to `person-create`.                                                                                                                                                                                  |
-| **`admin/person-create`** | A full page form: name, email, department, job title, hire date, salary, phone, address. On save, the temporary password is shown once. The Admin also picks the role and the supervisor flag.                                                                                                                                                                                                                                |
+| **`admin/users`**         | The people list. Stats cards, search by name or email, a status filter (Active or Archived), 10 per page, and a Face column (Enrolled or Not enrolled). Each row has Archive or Restore and Reset password. **Add** opens the people creation form in the directory. The `person-create` view also exists in the source tree.                                                                                                                                                                                  |
+| **`admin/person-create`** | A form view in the source tree for: name, email, department, job title, hire date, salary, phone, address. On save, the temporary password is shown once. The Admin also picks the role and the supervisor flag.                                                                                                                                                                                                                                |
 | **`admin/user-profile`**  | One person's details, opened from the users list, or my own profile for HR and Admin. Tabs: **Info** (with **Reset face enrollment**), **Salary** (current salary, list of changes, and strike penalty amounts as information only), **Warnings and strikes** (issue and revoke), **Leave** (balances, requests, approve or reject), and **Attendance** (history by day, month picker, correct a day with a required reason). |
 | **`admin/attendance`**    | Attendance for everyone in scope: a date picker, filters by department and status, a table with come in, get out, breaks, and status, correct a row with a required reason, and a manual record for when face recognition fails.                                                                                                                                                                                              |
-| **`admin/department`**    | List with the head, the number of employees, the work rules, and the status. **Add** and **Update** are popups. Archive or Restore.                                                                                                                                                                                                                                                                                           |
-| **`admin/discipline`**    | All warnings and strikes: filters by person, type, and active or revoked, **Issue warning** and **Issue strike** popups, and **Revoke** with a required reason.                                                                                                                                                                                                                                                               |
+| **`admin/department`**    | List with the head, the number of employees, the work rules, and the status. **Add** and **Update** open forms. Archive or Restore.                                                                                                                                                                                                                                                                                           |
+| **`admin/discipline`**    | All warnings and strikes: filters by person, type, and active or revoked, **Issue warning** and **Issue strike** forms, and **Revoke** with a required reason.                                                                                                                                                                                                                                                               |
 | **`admin/leave-request`** | A **Pending** card on top and a **History** card below. Approve or reject with an optional comment. Filters: name, type, and status.                                                                                                                                                                                                                                                                                          |
 | **`admin/projects`**      | All projects with department and status filters, a progress bar, and an overdue flag. Create, edit, and archive.                                                                                                                                                                                                                                                                                                              |
-| **`admin/project-show`**  | Tabs: **Tasks** (add, edit, archive, change status), **Members** (add and remove, Lead badge), **Files** (attachments), and **Activity**. Progress and the overdue flag are shown at the top. **Edit project** opens in a side drawer. **Archive** is in the "..." menu and asks for confirmation.                                                                                                                            |
+| **`admin/project-show`**  | Tabs: **Tasks** (add, edit, archive, change status), **Members** (add and remove, Lead badge), **Files** (attachments), and **Activity**. Progress and the overdue flag are shown at the top. **Edit project** opens the project form from the projects view. **Archive** is in the "..." menu and asks for confirmation.                                                                                                                            |
 
-### Not in the folder list yet
+### Additional screens and planned views
+
+| Screen | Contents |
+| --- | --- |
+| `admin/salaries` | Salary overview, department totals, current salaries, and dated change history. |
+| `admin/appraisals` | Draft and published reviews, ratings, achievements, improvements, and goals. |
+| `employee/appraisals` | Personal published appraisal feedback. |
+| `admin/holidays` | Holiday list and management controls. |
+
+The following descriptions include planned views where noted.
 
 | Page            | Who                       | What is in it                                                                                                                                                                                                                                                                    |
 | --------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Reports**     | HR                        | View only: a date range and a department filter, tiles (on-time rate, late arrivals, absences, leave days), and charts (attendance by week, leave days by type, late and absent by department, projects by status).                                                              |
-| **Settings**    | The Admin edits, HR reads | Tabs: **Holidays**, **Leave Policies** (yearly allowance in days for medical and normal leave), and **Company Rules** (strike rule: 3 warnings = 1 strike = $50, and the face match threshold). Every change is logged. Work hours are set per department on `admin/department`. |
+| **Reports** (planned) | HR                        | View only: a date range and a department filter, tiles (on-time rate, late arrivals, absences, leave days), and charts (attendance by week, leave days by type, late and absent by department, projects by status).                                                              |
+| **Holidays**    | Admin and HR supervisor   | Active and archived holiday list with add, edit, archive, restore, and active/archive filters. Active holidays are skipped by attendance and leave day calculations. |
 | **Door screen** | None (device only)        | A tiny screen that shows only green or red. Runs on the door device with no login.                                                                                                                                                                                               |
 
 There is no check-in page. The camera does it, and the employee sees the result on the dashboard.
@@ -112,21 +124,21 @@ Build the **Landing page** first, then the **main layout** with the nav bar and 
 
 | Role                 | Nav bar                                                                                                        |
 | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Employee             | Dashboard, Projects, user menu (Profile, Log out)                                                              |
-| HR and HR supervisor | Dashboard, People, Attendance, Departments, Leave Requests, Discipline, Projects, Reports, Settings, user menu |
-| Admin                | Dashboard, People, Departments, Leave Requests, Discipline, Settings, user menu                                |
+| Employee             | Dashboard, Projects, My appraisals, user menu (Profile, Log out)                                                              |
+| HR and HR supervisor | Dashboard, People, Attendance, Departments, Holidays (supervisor only), Leave Requests, Discipline, Projects, Appraisals, Salaries (where available), user menu |
+| Admin                | Dashboard, People, Departments, Holidays, Salaries, Appraisals, Attendance, Leave Requests, Discipline, user menu      |
 
 ---
 ## 6. Design System
 
-All pages share one stylesheet. Colors, font, and spacing are CSS variables on `:root`, and pages use the variables, never raw hex values.
+Pages share the variables in `public/css/index.css` and load additional styles for their layouts and features. Colors, font, and spacing are defined as CSS variables on `:root`; feature styles may also use local colors.
 
 ### Brand and neutrals
 
 | Variable          | Name       | Hex       |
 | ----------------- | ---------- | --------- |
-| `--primary`       | Navy       | `#3968AC` |
-| `--primary-hover` | Dark Navy  | `#2F5590` |
+| `--primary`       | Blue       | `#3968AC` |
+| `--primary-hover` | Dark Blue  | `#2F5590` |
 | `--accent`        | Teal       | `#0F766E` |
 | `--accent-hover`  | Dark Teal  | `#115E59` |
 | `--bg`            | White      | `#FFFFFF` |
@@ -134,6 +146,8 @@ All pages share one stylesheet. Colors, font, and spacing are CSS variables on `
 | `--text`          | Deep Navy  | `#0B1220` |
 | `--muted`         | Slate      | `#475569` |
 | `--border`        | Light Grey | `#E2E8F0` |
+
+The PresenceHR mark uses the shared blue and teal strokes. Its background is transparent so the page surface shows through, including on admin sign-in.
 
 ### Status
 

@@ -2,7 +2,7 @@
 
 ## HR & Attendance System (PresenceHR)
 
-Version 2. Based on the built system, the ERD (12 tables), and the PRD v2.
+Version 3. Updated for the current working copy. The ERD describes 14 business tables.
 
 ---
 
@@ -16,7 +16,7 @@ Version 2. Based on the built system, the ERD (12 tables), and the PRD v2.
 | Backend API      | PHP, Laravel, JWT (tymon/jwt-auth), token kept in cookies                                                                           |
 | Database         | MySQL, UUID primary keys                                                                                                            |
 | Face recognition | Python, FastAPI, OpenCV (YuNet to detect, SFace to recognize), MiniFASNet for liveness, as a separate service with its own database |
-| Scheduler        | Laravel Scheduler (daily attendance job that marks Absent, On leave, and Incomplete)                                                |
+| Scheduler        | Laravel Scheduler (hourly trigger; attendance rows are created at 03:00 in each department's timezone)                              |
 | Email            | Laravel Mail with SMTP, used for three emails: forgot password, password reset by Admin or HR, face enrollment reset                |
 | File storage     | Laravel local storage (`storage/{path}`) for project and task attachments                                                           |
 | Local setup      | XAMPP (Apache and MySQL) for Laravel, and the Python service run separately                                                         |
@@ -31,7 +31,7 @@ Version 2. Based on the built system, the ERD (12 tables), and the PRD v2.
 ```
 Browser ---- cookie (JWT) ----> Laravel (web pages + /api) ----> MySQL
                                    ^           |
-                  webhook          |           | HTTP, service key
+                                   |           | HTTP request/response, service key
                                    |           v
                               Python FastAPI (camera, MiniFASNet, YuNet, SFace)
                                    |
@@ -46,21 +46,21 @@ The face models run in Python, not in PHP. Keeping them in their own small servi
 
 | Method | Endpoint            | Purpose                                                                                                                                                                                                                                                                    |
 | ------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/enroll`           | Starts enrollment for a user id: opens the camera, runs the quality check (one face, light, size) and the liveness check, and stores the embedding in the face database. It is asynchronous: it answers right away, and the result comes back through the Laravel webhook. |
+| POST   | `/enroll`           | Receives five captured frames, runs face and liveness checks, stores the embedding, and synchronously returns the result to Laravel. |
 | DELETE | `/enroll/{user_id}` | Removes that user's embedding (face reset or archive).                                                                                                                                                                                                                     |
 | POST   | `/recognize`        | Recognition of a face: liveness first, then the match. It returns the matched user id and the score, or no match.                                                                                                                                                          |
 | GET    | `/health`           | Tells Laravel the service is up. Used to decide the manual attendance fallback.                                                                                                                                                                                            |
 
 - Every call needs the shared secret in the service key header. The Python port is not public.
-- The matched user id is sent to Laravel. Laravel applies the face match threshold and all the time rules.
+- Laravel calls the Python recognition endpoint and receives the matched user id. Laravel applies the face match threshold and all the time rules.
 - A frame that fails liveness is never matched and records nothing.
 
 ## A5. Flows
 
 **Recognition (attendance)**
 1. The Python service sees a face and runs MiniFASNet liveness. If it is fake, it stops.
-2. If it is live, it compares the face with the stored embeddings and sends the matched user id and score to Laravel (`/api/webhooks/faceRecognition` and `/api/attendance/recognize`).
-3. Laravel checks the service key and the match threshold, then updates the person's attendance row for today:
+2. If it is live, Python compares the face with stored embeddings and returns the matched user id and score to Laravel.
+3. Laravel checks the service key and the match threshold, then updates the person's attendance row for their local date:
    - No row: create it with `come_in` and `last_scan_at`.
    - Row with an empty `get_out`: fill `get_out`.
    - Row with a filled `get_out` (back from a break): add the time away to `break_minutes` and clear `get_out`.
@@ -69,9 +69,9 @@ The face models run in Python, not in PHP. Keeping them in their own small servi
 
 **Enrollment**
 1. The user gives consent. Admin or HR can start it for someone, or the user starts it on their profile.
-2. Laravel calls `POST /enroll` on the Python service and returns immediately.
-3. Python captures the face, checks quality and liveness, and stores the embedding.
-4. Python calls the Laravel webhook. Laravel sets `face_enrolled_at` on the user.
+2. Laravel sends the five captured frames to `POST /enroll` and waits for the result.
+3. Python checks face quality and liveness, stores the embedding, and returns success.
+4. Laravel sets `face_enrolled_at` after receiving success.
 5. If it fails, the user sees the failure and can try again.
 
 **Reset**
@@ -88,7 +88,7 @@ The face models run in Python, not in PHP. Keeping them in their own small servi
   - HR acts on employees only. The HR supervisor also acts on HR users. The Admin acts on HR users and employees, never on another Admin.
   - Nobody decides or issues anything to their own record.
 - **API Resources:** never return a User model directly. `password` is always hidden, `salary` is shown only to those who may see it, and face embeddings never leave the Python service.
-- **Webhook and service key:** the Laravel webhook accepts only calls with the service key.
+- **Service key:** Laravel authenticates every Python service call with the shared key.
 - **Secrets in `.env`:** the JWT secret and the service key.
 - **Time:** timestamps are stored in UTC and shown in the department's timezone.
 
@@ -157,7 +157,7 @@ All endpoints are under `/api`. Everything requires login except the ones marked
 | ------ | ---------------------------------- | -------------- | -------------------------------------------------- |
 | POST   | `/users/{user}/face-profile`       | E, Scoped      | Start enrollment (calls the Python service)        |
 | POST   | `/users/{user}/face-profile/reset` | A, HR          | Reset enrollment and email the user                |
-| POST   | `/webhooks/faceRecognition`        | Python service | Result of enrollment and recognition (service key) |
+| POST   | `/webhooks/faceRecognition`        | Legacy         | Retained for older service versions; current service returns enrollment and recognition results synchronously |
 
 ## 5. Attendance
 
@@ -255,9 +255,21 @@ The same four actions exist for projects and for tasks.
 | ------ | ---------- | ------ | ------------- |
 | GET    | `/healthz` | Public | Laravel is up |
 
-## 13. Not built yet
+## 13. Salary and appraisal records
 
-There are no endpoints yet for **company settings and holidays**, the **project activity log**, or **user restore**. The Settings page, the Activity tab, and unarchiving a person have nothing to call.
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/salaries` | Current salary overview |
+| GET | `/users/{user}/salary-history` | Salary change history |
+| POST | `/users/{user}/salary-changes` | Record an effective-dated salary change |
+| GET | `/appraisals` | Review list |
+| GET | `/appraisals/my` | Personal reviews |
+| POST | `/appraisals` | Create a review |
+| PUT | `/appraisals/{appraisal}` | Update a review |
+
+## 14. Feature status
+
+Holiday management is available through authenticated `/api/holidays` endpoints; Admins and HR supervisors can write records, which are archived rather than deleted. A dedicated Reports page and a broader company Settings page are not listed in the current web routes. Project activity and restore behavior should be documented alongside their implementation as it evolves.
 
 ---
 
@@ -267,7 +279,11 @@ There are no endpoints yet for **company settings and holidays**, the **project 
 | ----------------------- | ----------------------------------- | -------------------- |
 | `/`                     | `terviq.home`                       | Landing              |
 | `/landing-original`     | `terviq.landing.original`           | Original landing     |
-| `/login`                | `terviq.login`                      | Login                |
+| `/login`                | `terviq.login`                      | Standard login       |
+| `/admin/login`          | `terviq.admin.login`                 | Admin login          |
+| `/login/hr`             | `terviq.login.hr`                    | HR login             |
+| `/login/employee`       | `terviq.login.employee`              | Employee login       |
+| `/login/admin`          | `terviq.login.admin`                 | Role-specific login  |
 | `/forgot-password`      | `terviq.password.request`           | Forgot password      |
 | `/reset-password`       | `terviq.password.reset`             | Reset password       |
 | `/hr/dashboard`         | `terviq.hr.dashboard`               | HR dashboard         |
@@ -275,15 +291,19 @@ There are no endpoints yet for **company settings and holidays**, the **project 
 | `/employee/dashboard`   | `terviq.employee.dashboard`         | Employee dashboard   |
 | `/employee/profile`     | `terviq.employee.profile`           | Employee profile     |
 | `/employee/projects`    | `terviq.employee.projects`          | Employee projects    |
+| `/employee/appraisals`  | `terviq.employee.appraisals`        | My appraisals        |
 | `/admin/users`          | `terviq.admin.users.index`          | People list          |
 | `/admin/users/create`   | `terviq.admin.users.create`         | Create a person      |
 | `/admin/users/{id}`     | `terviq.admin.users.show`           | Person details       |
 | `/admin/attendance`     | `terviq.admin.attendance.index`     | Attendance           |
 | `/admin/departments`    | `terviq.admin.departments.index`    | Departments          |
+| `/admin/holidays`       | `terviq.admin.holidays.index`       | Holidays             |
+| `/admin/salaries`       | `terviq.admin.salaries.index`       | Salary management    |
+| `/admin/appraisals`     | `terviq.admin.appraisals.index`     | Performance reviews  |
 | `/admin/discipline`     | `terviq.admin.discipline.index`     | Warnings and strikes |
 | `/admin/leave-requests` | `terviq.admin.leave-requests.index` | Leave requests       |
 | `/admin/projects`       | `terviq.admin.projects.index`       | Projects             |
 | `/admin/projects/{id}`  | `terviq.admin.projects.show`        | Project details      |
 | any other URL           | `terviq.not-found`                  | 404                  |
 
-The `admin/*` pages are shared by Admin and HR (see the Pages doc, section 4). There is no Reports or Settings page route yet.
+The `admin/*` page paths are shared where appropriate by Admin and HR (see the UI design document). A dedicated Reports or Settings page route is not listed in the current web routes. The `/admin/users/create` route redirects to the people directory with the create form selected.

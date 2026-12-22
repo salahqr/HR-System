@@ -32,8 +32,8 @@
   let canManage = false;
   let creationLevel = null;
 
-  const show = (dialog) => (typeof dialog.showModal === "function" ? dialog.showModal() : dialog.setAttribute("open", "open"));
-  const hide = (dialog) => (typeof dialog.close === "function" ? dialog.close() : dialog.removeAttribute("open"));
+  const show = (panel) => window.WorkspacePage.open(panel); 
+  const hide = (panel) => window.WorkspacePage.close(panel); 
   const option = (value, text) => ui.element("option", { value }, text);
   const day = (value) => String(value || "").slice(0, 10);
   const projectLockedForAttachment = (project) =>
@@ -77,7 +77,7 @@
   }
 
   function section(title, hint) {
-    const box = ui.element("section", { className: "emp-manage-section" });
+    const box = ui.element("section", { className: "emp-manage-section", "data-project-section": title.toLowerCase().replaceAll(" ", "-") });
     box.append(ui.element("h3", {}, title));
     if (hint) box.append(ui.element("p", { className: "emp-muted" }, hint));
     return box;

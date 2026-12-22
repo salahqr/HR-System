@@ -1,6 +1,6 @@
 # ERD
 
-MySQL, 12 tables. All primary keys are UUIDs. Laravel adds `created_at` and `updated_at` to every table except the two pivot tables (`project_departments`, `project_members`); they are not shown below.
+MySQL, 14 business tables. All primary keys are UUIDs. Laravel adds `created_at` and `updated_at` to every table except the two pivot tables (`project_departments`, `project_members`); they are not shown below.
 Everyone (Admin, HR, employees) is a row in `users`. The Admin has no department, job title, hire date, salary, or leave numbers (null).
 Nothing is deleted: `archived_at` hides a row, and an archived user cannot log in.
 Only Laravel reads and writes these tables. Face recognition is handled by a separate service with its own database and is not part of this ERD.
@@ -23,12 +23,12 @@ Only Laravel reads and writes these tables. Face recognition is handled by a sep
 | is_supervisor        | boolean                   | default false                                                      |
 | medical_allowance    | int, null                 | days per year, default 20                                          |
 | normal_allowance     | int, null                 | days per year, default 20                                          |
-| medical_used         | int, null                 | default 0, days used this year, updated when a request is approved |
-| normal_used          | int, null                 | default 0, days used this year, updated when a request is approved |
+| medical_used         | decimal(8,2), null        | legacy cache; leave request rows are the balance source of truth    |
+| normal_used          | decimal(8,2), null        | legacy cache; leave request rows are the balance source of truth    |
 | must_change_password | boolean                   | default false                                                      |
 | archived_at          | timestamp, null           |                                                                    |
 
-Remaining leave is calculated as allowance minus used, not stored.
+Remaining leave is calculated from the yearly allowance minus approved and pending request amounts for that calendar year; the balance is not stored.
 
 ## departments
 | Column               | Type            | Notes                                                |
@@ -50,8 +50,9 @@ The Admin sets these values. When the Admin changes the strike rule, Laravel upd
 | Column | Type         | Notes |
 | ------ | ------------ | ----- |
 | id     | uuid PK      |       |
-| date   | date, unique |       |
-| name   | varchar      |       |
+| date        | date, unique    |                              |
+| name        | varchar         |                              |
+| archived_at | timestamp, null | archived holidays are ignored |
 
 ## attendance (one row per person per working day)
 | Column              | Type                                              | Notes                                             |
@@ -78,7 +79,7 @@ The Admin sets these values. When the Admin changes the strike rule, Laravel upd
 | start_date       | date                                         |                                                         |
 | end_date         | date                                         |                                                         |
 | leave_time       | time, null                                   | only for early                                          |
-| amount           | decimal(4,2)                                 | working days, or 1 for early. The server calculates it. |
+| amount           | decimal(4,2)                                 | working days; early leave is proportional to hours left in an 8-hour day. The server calculates it. |
 | note             | varchar, null                                |                                                         |
 | status           | enum(pending, approved, rejected, cancelled) | default pending                                         |
 | approved_by      | FK users, null                               | HR who decided                                          |
@@ -161,6 +162,34 @@ Index on (user_id, strike_id, revoked_at). The total of warnings is a count of t
 | size_bytes    | bigint, unsigned  |                                        |
 
 Indexes on (project_id, created_at) and (task_id, created_at). Deleting the project, task, or uploader deletes the attachment row (cascade).
+
+## appraisals
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| employee_id | FK users | Person reviewed |
+| reviewer_id | FK users | Reviewer |
+| period_start | date | Review period start |
+| period_end | date | Review period end |
+| rating | unsigned tinyint | Review rating |
+| achievements | text, null | |
+| improvements | text, null | |
+| goals | text, null | |
+| status | enum(draft, published) | Defaults to draft |
+| published_at | timestamp, null | Publication time |
+
+## salary_changes
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| user_id | FK users | Person whose salary changed |
+| changed_by | FK users | Person recording the change |
+| previous_amount | decimal(10,2), null | Prior amount |
+| new_amount | decimal(10,2) | New amount |
+| effective_date | date | Date the change takes effect |
+| reason | varchar, null | Explanation of the change |
+
+Both tables include Laravel timestamps. Appraisals are indexed by employee, status, and period end. Salary changes are indexed by user and effective date.
 
 ## Static values (not in the database)
 There are no static values left. Leave allowances are now columns on `users`, and `warnings_per_strike` is now a column on `departments`.

@@ -6,12 +6,12 @@
 <link rel="stylesheet" href="{{ asset('css/employee.css') }}">
 @endpush
 @section('content')
-<section class="role-dashboard emp-page" data-emp-profile>
+<section class="role-dashboard emp-page emp-profile-page" data-emp-profile>
     <header class="emp-hero">
     <div class="emp-hero-main">
-      <span class="emp-kicker">YOUR EMPLOYEE RECORD</span>
-      <h1>Profile</h1>
-      <p>Your details, leave requests, and personal records.</p>
+      <span class="emp-kicker">ACCOUNT &amp; PERSONAL RECORDS</span>
+      <h1>Your profile</h1>
+      <p>Manage your contact details and review your HR records.</p>
     </div>
   </header>
 
@@ -19,23 +19,17 @@
     @include('employee.partials.nav', ['active' => 'profile'])
   </div>
 
-  <section class="emp-panel emp-strip" aria-label="Your account">
+  <section class="emp-panel emp-strip emp-profile-identity" aria-label="Your account">
     <div class="emp-avatar" data-initials aria-hidden="true">--</div>
     <div>
       <h2 data-name>Loading your profile…</h2>
-      <p class="emp-muted" data-meta></p>
+      <p class="emp-muted" data-meta>Loading your role and contact information…</p>
       <div class="emp-badges emp-chips" data-role-chips hidden></div>
     </div>
     <button type="button" class="button button-secondary emp-push" data-edit-profile disabled>Edit contact details</button>
   </section>
 
-  <div class="emp-subtabs" role="tablist" aria-label="Profile sections">
-    <button type="button" class="emp-subtab" role="tab" data-tab="info">Info</button>
-    <button type="button" class="emp-subtab" role="tab" data-tab="leave">Leave</button>
-    <button type="button" class="emp-subtab" role="tab" data-tab="records">Warnings and strikes</button>
-  </div>
-
-  <div class="emp-grid-2" data-tab-panel="info">
+<div class="emp-grid-2" data-tab-panel="info">
     <section class="emp-panel" aria-labelledby="details-title">
       <div class="emp-panel-head">
         <div>

@@ -48,8 +48,8 @@ return new class extends Migration
 
             $table->integer('medical_allowance')->nullable()->default(20);
             $table->integer('normal_allowance')->nullable()->default(20);
-            $table->integer('medical_used')->nullable()->default(0);
-            $table->integer('normal_used')->nullable()->default(0);
+            $table->decimal('medical_used', 8, 2)->nullable()->default(0);
+            $table->decimal('normal_used', 8, 2)->nullable()->default(0);
 
             $table->boolean('must_change_password')->default(false);
             $table->timestamp('archived_at')->nullable();

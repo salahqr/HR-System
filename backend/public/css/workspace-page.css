@@ -1,0 +1,388 @@
+[data-page-workspace].has-workspace-page > :not(.workspace-page-active) { display: none !important; }
+.workspace-page[hidden] { display: none !important; }
+.workspace-page.workspace-page-active {
+  display: block;
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.workspace-page .dialog-header, .workspace-page .emp-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--border);
+}
+.workspace-page h2 { font-size: clamp(22px, 3vw, 30px); line-height: 1.2; }
+.workspace-page .dialog-form, .workspace-page [data-appraisal-form],
+.workspace-page [data-project-form] { display: grid; gap: 16px; }
+.workspace-page .dialog-body, .workspace-page .dialog-footer { padding: 0; }
+.workspace-page .dialog-footer, .workspace-page .emp-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.workspace-page .emp-manage-body { display: grid; gap: 16px; }
+.workspace-page .emp-manage { width: 100%; }
+.workspace-page .emp-fieldset { min-width: 0; }
+.workspace-page [data-project-form] label:not(.emp-check):not(.attachment-picker),
+.workspace-page [data-project-form] > label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.workspace-page .control { min-width: 0; }
+.workspace-page .dialog-header h2, .workspace-page .emp-dialog-head h2 {
+  font-size: clamp(22px, 3vw, 30px);
+}
+.workspace-page .emp-dialog-head p { color: var(--muted); font-size: 14px; }
+.workspace-page .dialog-footer { margin-top: 16px; }
+/* Project workspace */
+.workspace-page:is([data-project-dialog], [data-manage-dialog], [data-view-dialog], [data-task-dialog], [data-member-dialog]) {
+  max-width: 1080px;
+  padding: clamp(18px, 3vw, 38px);
+  border: 1px solid #d5e2e6;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #edf5f5 0, #fff 190px);
+  box-shadow: 0 8px 26px rgba(27, 58, 72, .07);
+}
+.workspace-page:is([data-project-dialog], [data-manage-dialog], [data-view-dialog], [data-task-dialog], [data-member-dialog])
+:is(.dialog-header, .emp-dialog-head) {
+  align-items: flex-start;
+  margin: 0 0 24px;
+  padding: 0 0 20px;
+  border: 0;
+  border-bottom: 1px solid #cbdedc;
+  border-radius: 0;
+  background: none;
+}
+.workspace-page:is([data-project-dialog], [data-manage-dialog], [data-view-dialog], [data-task-dialog], [data-member-dialog])
+h2 {
+  color: #173747;
+  font-size: clamp(25px, 3.2vw, 36px);
+  font-weight: 750;
+  letter-spacing: -.035em;
+}
+.workspace-page:is([data-project-dialog], [data-manage-dialog], [data-view-dialog], [data-task-dialog], [data-member-dialog])
+:is(.dialog-header h2, .emp-dialog-head h2)::before {
+  content: "PROJECT WORKSPACE";
+  display: block;
+  margin-bottom: 7px;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .13em;
+  line-height: 1.4;
+}
+.workspace-page:is([data-project-dialog], [data-manage-dialog], [data-view-dialog], [data-task-dialog], [data-member-dialog])
+.emp-dialog-head p {
+  max-width: 65ch;
+  margin: 8px 0 0;
+  color: #415c69;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.workspace-page[data-project-dialog] .dialog-form,
+.workspace-page[data-task-dialog] .dialog-form,
+.workspace-page[data-member-dialog] .dialog-form {
+  max-height: none;
+  gap: 20px;
+}
+.workspace-page:is([data-project-dialog], [data-task-dialog], [data-member-dialog]) .dialog-body {
+  overflow: visible;
+  padding: 0;
+}
+.workspace-page .form-grid { gap: 20px 24px; }
+.workspace-page .field, .workspace-page .field-label { color: #294452; }
+.workspace-page .field-label { font-size: 14px; font-weight: 700; }
+.workspace-page .field-help, .workspace-page .emp-optional { color: #526b76; line-height: 1.5; }
+.workspace-page .control {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #bacdd4;
+  border-radius: 10px;
+  background: #fff;
+  color: #183747;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.workspace-page .control:focus {
+  outline: 2px solid #3968ac;
+  outline-offset: 1px;
+  border-color: #3968ac;
+}
+.workspace-page textarea.control { min-height: 100px; resize: vertical; }
+.workspace-page select[multiple].control { min-height: 135px; padding: 6px; }
+.workspace-page select[multiple] option { padding: 7px 10px; border-radius: 6px; }
+.workspace-page select[multiple] option:checked { background: #3968ac; color: #fff; }
+.workspace-page[data-project-dialog] > form:not(.dialog-form) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 24px;
+}
+.workspace-page[data-project-dialog] > form:not(.dialog-form)
+:is(.emp-dialog-head, fieldset, .emp-grid-2, .attachment-section, .emp-dialog-actions, .emp-form-error),
+.workspace-page[data-project-dialog] > form:not(.dialog-form) > label:has(textarea) {
+  grid-column: 1 / -1;
+}
+.workspace-page[data-project-dialog] > form:not(.dialog-form) > .emp-dialog-head { margin-bottom: 0; }
+.workspace-page[data-project-dialog] .emp-fieldset,
+.workspace-page[data-project-dialog] .attachment-section {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid #d6e3e6;
+  border-radius: 14px;
+  background: #f7faf9;
+}
+.workspace-page .emp-fieldset legend { padding: 0 6px; color: #294452; font-size: 14px; font-weight: 700; }
+.workspace-page .emp-check-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace-page .emp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #cbdcde;
+  border-radius: 9px;
+  background: #fff;
+  color: #294452;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.workspace-page .emp-check:has(input:checked) { border-color: #0f766e; background: #e2f2ed; }
+.workspace-page .emp-manage-body { gap: 16px; }
+.workspace-page .emp-manage-section {
+  min-width: 0;
+  padding: clamp(16px, 2.4vw, 24px);
+  border: 1px solid #d5e2e6;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgba(27, 58, 72, .04);
+}
+.workspace-page .emp-manage-section h3 {
+  margin: 0 0 8px;
+  color: #214557;
+  font-size: 19px;
+  letter-spacing: -.02em;
+}
+.workspace-page .emp-inline, .workspace-page .emp-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.workspace-page .emp-inline .control, .workspace-page .emp-inline-form .control { width: auto; flex: 1 1 150px; }
+.workspace-page .emp-member {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid #e0e9eb;
+}
+.workspace-page .dialog-footer, .workspace-page .emp-dialog-actions {
+  margin-top: 6px;
+  padding: 18px 0 0;
+  border-top: 1px solid #d5e2e6;
+  background: transparent;
+}
+.workspace-page .button { min-height: 42px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+.workspace-page .button-primary, .workspace-page .button[type="submit"]:not(.button-secondary) {
+  background: #3968ac;
+  border-color: #3968ac;
+  color: #fff;
+}
+[data-project-detail] .project-header-card,
+[data-project-detail] .content-card,
+[data-projects-page] .project-filter-bar {
+  border: 1px solid #d5e2e6;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(27, 58, 72, .05);
+}
+@media (max-width: 700px) {
+  .workspace-page[data-project-dialog] > form:not(.dialog-form) { grid-template-columns: minmax(0, 1fr); }
+  .workspace-page .form-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .workspace-page .dialog-footer .button, .workspace-page .emp-dialog-actions .button { flex: 1 1 auto; }
+  .workspace-page .emp-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+/* Employee form */
+.workspace-page[data-person-dialog] {
+  max-width: 1000px;
+  padding: clamp(18px, 3vw, 38px);
+  border: 1px solid #d5e2e6;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #edf5f5, #fff 190px);
+  box-shadow: 0 8px 26px rgba(27, 58, 72, .07);
+}
+.workspace-page[data-person-dialog] .dialog-form { max-height: none; gap: 20px; }
+.workspace-page[data-person-dialog] .dialog-body { padding: 0; overflow: visible; }
+.workspace-page[data-person-dialog] .dialog-header {
+  padding: 0 0 20px;
+  background: none;
+  align-items: flex-start;
+}
+.workspace-page[data-person-dialog] .dialog-header h2 {
+  color: #173747;
+  font-size: clamp(26px, 3vw, 36px);
+  letter-spacing: -.035em;
+}
+.workspace-page[data-person-dialog] .dialog-header h2::before {
+  content: "PEOPLE DIRECTORY";
+  display: block;
+  color: #0f766e;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .13em;
+  margin-bottom: 7px;
+}
+.workspace-page[data-person-dialog] .form-grid { gap: 18px 24px; }
+.person-form-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e8f2f0;
+  color: #214557;
+}
+.person-form-section span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: #0f766e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.person-form-section h3 { margin: 0; font-size: 16px; }
+.workspace-page[data-person-dialog] .field { display: grid; align-content: start; gap: 7px; min-width: 0; }
+.workspace-page[data-person-dialog] .field label,
+.workspace-page[data-person-dialog] .field-label { color: #294452; font-size: 14px; font-weight: 700; }
+.workspace-page[data-person-dialog] :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #bacdd4;
+  border-radius: 10px;
+  background: #fff;
+  color: #183747;
+  font: inherit;
+  font-size: 15px;
+}
+.workspace-page[data-person-dialog] textarea { min-height: 95px; resize: vertical; }
+.workspace-page[data-person-dialog] :is(input, select, textarea):focus-visible {
+  outline: 2px solid #3968ac;
+  outline-offset: 2px;
+}
+.workspace-page[data-person-dialog] .user-form-note {
+  margin: 20px 0 0;
+  padding: 12px 15px;
+  border-left: 3px solid #0f766e;
+  border-radius: 8px;
+  background: #f0f7f5;
+  color: #355461;
+}
+.workspace-page[data-person-dialog] .dialog-footer { background: transparent; padding: 18px 0 0; }
+/* Project form sections and management layout */
+.project-form-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 16px 18px;
+  border: 1px solid #cde1dc;
+  border-radius: 13px;
+  background: #edf6f2;
+  color: #214557;
+}
+.project-form-heading > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #0f766e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+}
+.project-form-heading h3 { margin: 0; font-size: 17px; line-height: 1.3; }
+.project-form-heading p { margin: 3px 0 0; color: #46616b; font-size: 14px; line-height: 1.45; }
+.workspace-page[data-project-dialog] > form:not(.dialog-form) > .project-form-heading { grid-column: 1 / -1; }
+.workspace-page[data-project-dialog] .dialog-body { display: grid; gap: 20px; }
+.workspace-page[data-project-dialog] .form-grid { gap: 18px 22px; }
+.workspace-page[data-project-dialog] .field {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  margin: 0;
+}
+.workspace-page[data-project-dialog] .attachment-section {
+  margin-top: 4px;
+  padding: 18px;
+  border: 1px dashed #b8cfd3;
+  border-radius: 13px;
+  background: #f7faf9;
+}
+.workspace-page[data-project-dialog] .attachment-section h3 { color: #214557; }
+.workspace-page[data-project-dialog] .emp-fieldset { padding: 16px; }
+.workspace-page[data-project-dialog] .emp-check-list { gap: 10px; }
+.workspace-page[data-manage-dialog] .emp-manage-body {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.workspace-page[data-manage-dialog] :is([data-project-section="tasks"], [data-project-section="members"], [data-project-section="archive-project"]) {
+  grid-column: 1 / -1;
+}
+.workspace-page .emp-manage-section h3 {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e0eae8;
+  color: #173747;
+}
+.workspace-page .emp-manage-section[data-project-section="archive-project"] {
+  border-color: #e9c9c3;
+  background: #fff7f4;
+}
+.workspace-page .emp-manage-section .emp-muted { color: #48616c; line-height: 1.55; }
+.workspace-page .emp-inline, .workspace-page .emp-inline-form {
+  padding: 12px;
+  border-radius: 11px;
+  background: #f2f7f6;
+}
+.workspace-page .emp-inline-form .control { min-width: 0; }
+[data-project-detail]:not(.has-workspace-page) > .project-header-card {
+  border: 1px solid #c9ddda;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #e8f3ef, #f4f8fb 75%);
+  box-shadow: 0 5px 16px rgba(27, 58, 72, .06);
+}
+[data-project-detail] .project-detail-grid .content-card,
+[data-project-detail] > .content-card {
+  border: 1px solid #d5e2e6;
+  border-radius: 16px;
+  background: #fff;
+}
+@media (max-width: 760px) {
+  .workspace-page[data-manage-dialog] .emp-manage-body { grid-template-columns: minmax(0, 1fr); }
+  .workspace-page[data-manage-dialog] .emp-manage-body > * { grid-column: 1; }
+  .workspace-page :is(.dialog-header, .emp-dialog-head) { flex-wrap: wrap; }
+  .project-form-heading { padding: 13px; }
+}

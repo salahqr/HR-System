@@ -10,6 +10,5 @@ Artisan::command('inspire', function () {
 
 
 Schedule::command('attendance:create-daily')
-    ->dailyAt('03:00')
-    ->timezone('Asia/Amman')
+    ->hourly()
     ->onOneServer();

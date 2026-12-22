@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Department;
-use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -187,29 +186,7 @@ class UserController extends Controller
 
         $users = User::query();
 
-        $projectDepartmentIds = collect();
-        if ($currentUser->role === 'employee') {
-            $projectDepartmentIds = $currentUser->headedDepartments()->pluck('departments.id');
-            $leadProjectDepartmentIds = Project::query()
-                ->where('lead_id', $currentUser->id)
-                ->whereNull('archived_at')
-                ->with('departments:id')
-                ->get()
-                ->flatMap(fn (Project $project) => $project->departments->pluck('id'));
-            $projectDepartmentIds = $projectDepartmentIds
-                ->merge($leadProjectDepartmentIds)
-                ->unique()
-                ->values();
-        }
-
-        $isScopedProjectManager = $currentUser->role === 'employee'
-            && $projectDepartmentIds->isNotEmpty();
-
-        if ($isScopedProjectManager) {
-            // Department heads and project leads can search only within the
-            // departments they lead/manage. They cannot edit user accounts.
-            $users->whereIn('users.department_id', $projectDepartmentIds);
-        } elseif ($currentUser->role === 'hr' && !$currentUser->is_supervisor) {
+        if ($currentUser->role === 'hr' && !$currentUser->is_supervisor) {
             $users->where('users.role', 'employee');
         } elseif (!$this->applyVisibility($users, $currentUser, $access)) {
             return response()->json([
@@ -254,7 +231,7 @@ class UserController extends Controller
                 'users.archived_at',
                 'users.is_supervisor',
             ])
-            ->withExists(['headedDepartments', 'ledProjects'])
+            ->withExists(['headedDepartments'])
             ->latest('users.created_at');
 
         return response()->json(
@@ -378,11 +355,6 @@ class UserController extends Controller
             'is_head_of_department',
             $user->headedDepartments()->exists()
         );
-        $user->setAttribute(
-            'is_project_manager',
-            $user->ledProjects()->exists()
-        );
-
         return response()->json([
             'message' => 'User retrieved successfully',
             'user' => $user,
@@ -421,7 +393,7 @@ class UserController extends Controller
             'department_id' => ['sometimes', 'nullable', 'uuid', 'exists:departments,id'],
             'job_title' => ['sometimes', 'nullable', 'string', 'max:255'],
             'hire_date' => ['sometimes', 'nullable', 'date', 'before_or_equal:today'],
-            'salary' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'salary' => ['sometimes', 'required', 'numeric', 'min:0'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:20'],
             'address' => ['sometimes', 'nullable', 'string', 'max:500'],
             'role' => ['sometimes', Rule::in(['admin', 'hr', 'employee'])],
@@ -523,7 +495,7 @@ class UserController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        DB::transaction(function () use ($data, $user, $isHead) {
+        DB::transaction(function () use ($data, $user, $isHead, $currentUser) {
 
             // Convert API is_active into database archived_at.
             if (array_key_exists('is_active', $data)) {
@@ -533,6 +505,17 @@ class UserController extends Controller
                     : ($user->archived_at ?? now());
 
                 unset($data['is_active']);
+            }
+
+            if (array_key_exists('salary', $data) && (string) $user->salary !== (string) $data['salary']) {
+                \App\Models\SalaryChange::create([
+                    'user_id' => $user->id,
+                    'changed_by' => $currentUser->id,
+                    'previous_amount' => $user->salary,
+                    'new_amount' => $data['salary'],
+                    'effective_date' => now()->toDateString(),
+                    'reason' => 'Updated from employee profile',
+                ]);
             }
 
             $user->update($data);

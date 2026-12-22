@@ -151,7 +151,7 @@
     if (editing) {
       leadSelect.value = editing.lead_id || (editing.lead && editing.lead.id) || "";
     }
-    dialog.showModal();
+    window.WorkspacePage.open(dialog);
   }
 
   async function editProject(project, button) {
@@ -220,7 +220,7 @@
   root.querySelector("[data-open-project]").addEventListener("click", () => openForm(null).catch((error) => {
     ui.notify(ui.explainError(error), true);
   }));
-  root.querySelectorAll("[data-close-project]").forEach((button) => button.addEventListener("click", () => dialog.close()));
+  root.querySelectorAll("[data-close-project]").forEach((button) => button.addEventListener("click", () => window.WorkspacePage.close(dialog)));
   departmentSelect.addEventListener("change", updateMemberOptions);
   [statusFilter, departmentFilter, archiveFilter].forEach((control) => control.addEventListener("change", () => { page = 1; load(); }));
   search.addEventListener("input", () => {
@@ -278,7 +278,7 @@
       } else if (selectedFiles.length) {
         partialMessage = "Project created, but files could not be attached because the API did not return its ID. The project was not created again; attach the files from its details.";
       }
-      dialog.close();
+      window.WorkspacePage.close(dialog);
       if (partialMessage) ui.notify(partialMessage, true);
       else ui.notify(editing ? "Project updated." : (selectedFiles.length ? "Project created with files." : "Project created."));
       editing = null;

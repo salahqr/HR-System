@@ -5,9 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Department;
 use App\Models\LeaveRequest;
-use App\Models\Project;
 use App\Models\Strike;
-use App\Models\Task;
 use App\Models\User;
 use App\Models\Warning;
 use Illuminate\Http\JsonResponse;
@@ -35,10 +33,10 @@ class DashboardController extends Controller
 
         Department::whereNull('archived_at')
             ->get(['id', 'timezone'])
-            ->groupBy(fn ($d) => Carbon::now('UTC')->setTimezone($d->timezone)->toDateString())
+            ->groupBy(fn($d) => Carbon::now('UTC')->setTimezone($d->timezone)->toDateString())
             ->each(function ($departments, $date) use (&$attendanceToday) {
                 $rows = Attendance::whereDate('attendance.date', $date)
-                    ->whereHas('user', fn ($u) => $u
+                    ->whereHas('user', fn($u) => $u
                         ->whereNull('archived_at')
                         ->whereIn('department_id', $departments->pluck('id')))
                     ->selectRaw('status, COUNT(*) as total')
@@ -52,9 +50,9 @@ class DashboardController extends Controller
 
         // Same scope as LeaveRequestController@index for an admin:
         // the admin's own requests plus HR and employee requests.
-        $leaveScope = fn ($q) => $q->where(fn ($w) => $w
+        $leaveScope = fn($q) => $q->where(fn($w) => $w
             ->where('user_id', $request->user()->id)
-            ->orWhereHas('user', fn ($u) => $u->whereIn('role', ['hr', 'employee'])));
+            ->orWhereHas('user', fn($u) => $u->whereIn('role', ['hr', 'employee'])));
 
         $pendingLeave = LeaveRequest::where('status', 'pending')->tap($leaveScope);
 
@@ -87,19 +85,13 @@ class DashboardController extends Controller
                     ->limit(5)
                     ->get(['id', 'user_id', 'reason', 'is_automatic', 'revoked_at', 'created_at']),
             ],
-            'projects' => [
-                'open' => Project::whereNull('archived_at')
-                    ->whereIn('status', ['not_started', 'in_progress', 'on_hold'])
-                    ->count(),
-                'in_progress' => Project::whereNull('archived_at')->where('status', 'in_progress')->count(),
-            ],
         ]);
     }
 
     public function hrSummary(Request $request): JsonResponse
     {
         $hr = $request->user();
-        abort_unless($hr?->role === 'hr', 403, 'HR users only.');
+        abort_unless(in_array($hr?->role, ['admin', 'hr'], true), 403, 'HR or admin access required.');
 
         $today = now()->toDateString();
         $from  = now()->subDays(6)->toDateString();
@@ -108,6 +100,11 @@ class DashboardController extends Controller
         $visibleUsers = fn($query) => $query
             ->whereNull('archived_at')
             ->where(function ($scope) use ($hr) {
+                if ($hr->role === 'admin') {
+                    $scope->whereIn('role', ['employee', 'hr', 'admin']);
+                    return;
+                }
+
                 $scope->where('role', 'employee');
 
                 if ($hr->is_supervisor) {
@@ -162,99 +159,104 @@ class DashboardController extends Controller
     }
 
 
-public function employee(Request $request): JsonResponse
-{
-    $user = $request->user();
-    abort_unless(in_array($user?->role, ['employee', 'hr'], true), 403, 'Personal workspace only.');
+    public function employee(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        // HR is allowed too, so HR can open their personal employee view.
+        abort_unless(
+            in_array($user?->role, ['employee', 'hr', 'admin'], true),
+            403,
+            'Employee, HR or admin access required.'
+        );
 
-    // Use the department timezone, same idea as admin()
-    $tz    = $user->department?->timezone ?? config('app.timezone');
-    $now   = Carbon::now($tz);
-    $today = $now->toDateString();
+        // Use the department timezone, same idea as admin()
+        $tz    = $user->department?->timezone ?? config('app.timezone');
+        $now   = Carbon::now($tz);
+        $today = $now->toDateString();
 
-    // ---- Period for the attendance summary ----
-    $period = $request->query('period', 'month');
-    [$from, $to] = match ($period) {
-        'last_month'   => [
-            $now->copy()->subMonthNoOverflow()->startOfMonth()->toDateString(),
-            $now->copy()->subMonthNoOverflow()->endOfMonth()->toDateString(),
-        ],
-        'three_months' => [
-            $now->copy()->subMonthsNoOverflow(2)->startOfMonth()->toDateString(),
-            $today,
-        ],
-        default        => [$now->copy()->startOfMonth()->toDateString(), $today],
-    };
+        // ---- Period for the attendance summary ----
+        $period = $request->query('period', 'month');
+        [$from, $to] = match ($period) {
+            'last_month'   => [
+                $now->copy()->subMonthNoOverflow()->startOfMonth()->toDateString(),
+                $now->copy()->subMonthNoOverflow()->endOfMonth()->toDateString(),
+            ],
+            'three_months' => [
+                $now->copy()->subMonthsNoOverflow(2)->startOfMonth()->toDateString(),
+                $today,
+            ],
+            default        => [$now->copy()->startOfMonth()->toDateString(), $today],
+        };
 
-    // ---- Attendance ----
-    $todayRow = Attendance::where('user_id', $user->id)
-        ->whereDate('date', $today)
-        ->first(['status', 'come_in', 'get_out']);
+        // ---- Attendance ----
+        $todayRow = Attendance::where('user_id', $user->id)
+            ->whereDate('date', $today)
+            ->first(['status', 'come_in', 'get_out']);
 
-    $counts = Attendance::where('user_id', $user->id)
-        ->whereBetween('date', [$from, $to])
-        ->selectRaw('status, COUNT(*) as total')
-        ->groupBy('status')
-        ->pluck('total', 'status');
+        $counts = Attendance::where('user_id', $user->id)
+            ->whereBetween('date', [$from, $to])
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
-    $workingDays = $counts->except('on_leave')->sum();
+        $workingDays = $counts->except('on_leave')->sum();
 
-    // ---- Leave balance (approved requests this year) ----
-    $usedByType = LeaveRequest::where('user_id', $user->id)
-        ->where('status', 'approved')
-        ->whereYear('start_date', $now->year)
-        ->selectRaw('leave_type, SUM(amount) as used')
-        ->groupBy('leave_type')
-        ->pluck('used', 'leave_type');
+        // ---- Leave balance (approved requests this year) ----
+        $usedByType = LeaveRequest::where('user_id', $user->id)
+            ->where('status', 'approved')
+            ->whereYear('start_date', $now->year)
+            ->selectRaw('leave_type, SUM(amount) as used')
+            ->groupBy('leave_type')
+            ->pluck('used', 'leave_type');
 
-    // ---- Projects and tasks ----
-    $activeProjects = Project::whereNull('archived_at')
-        ->whereIn('status', ['not_started', 'in_progress'])
-        ->where(fn ($q) => $q
-            ->where('lead_id', $user->id)
-            ->orWhereIn('id', DB::table('project_members')
-                ->where('user_id', $user->id)
-                ->select('project_id')))
-        ->count();
+        $pendingByType = LeaveRequest::where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->whereYear('start_date', $now->year)
+            ->selectRaw('leave_type, SUM(amount) as pending')
+            ->groupBy('leave_type')
+            ->pluck('pending', 'leave_type');
 
-    $openTasks = Task::where('assignee_id', $user->id)
-        ->whereNull('archived_at')
-        ->where('status', '!=', 'done')
-        ->count();
-
-    return response()->json([
-        'attendance' => [
-            'today' => $todayRow,
-            'summary' => [
-                'working_days' => (int) $workingDays,
-                'counts' => [
-                    'present' => (int) ($counts['present'] ?? 0),
-                    'late'    => (int) ($counts['late'] ?? 0),
-                    'absent'  => (int) ($counts['absent'] ?? 0),
+        return response()->json([
+            'attendance' => [
+                'today' => $todayRow,
+                'summary' => [
+                    'working_days' => (int) $workingDays,
+                    'counts' => [
+                        'present' => (int) ($counts['present'] ?? 0),
+                        'late'    => (int) ($counts['late'] ?? 0),
+                        'absent'  => (int) ($counts['absent'] ?? 0),
+                    ],
                 ],
             ],
-        ],
-        'leave_balance' => [
-            'medical_allowance' => (float) $user->medical_allowance,
-            'medical_used'      => (float) ($usedByType['medical'] ?? 0),
-            'normal_allowance'  => (float) $user->normal_allowance,
-            'normal_used'       => (float) ($usedByType['normal'] ?? 0),
-        ],
-        'open_warnings' => Warning::where('user_id', $user->id)
-            ->whereNull('revoked_at')->whereNull('strike_id')->count(),
-        'open_strikes' => Strike::where('user_id', $user->id)
-            ->whereNull('revoked_at')->count(),
-        'active_projects' => $activeProjects,
-        'open_tasks' => $openTasks,
-        'recent_leave_requests' => LeaveRequest::where('user_id', $user->id)
-            ->latest()
-            ->limit(3)
-            ->get(['id', 'leave_type', 'leave_kind', 'start_date', 'end_date',
-                   'amount', 'status', 'created_at']),
-    ]);
-}
+            'leave_balance' => [
+                'medical_allowance' => (float) $user->medical_allowance,
+                'medical_used'      => (float) ($usedByType['medical'] ?? 0),
+                'medical_pending'   => (float) ($pendingByType['medical'] ?? 0),
+                'normal_allowance'  => (float) $user->normal_allowance,
+                'normal_used'       => (float) ($usedByType['normal'] ?? 0),
+                'normal_pending'    => (float) ($pendingByType['normal'] ?? 0),
+            ],
+            'open_warnings' => Warning::where('user_id', $user->id)
+                ->whereNull('revoked_at')->whereNull('strike_id')->count(),
+            'open_strikes' => Strike::where('user_id', $user->id)
+                ->whereNull('revoked_at')->count(),
+            'recent_leave_requests' => LeaveRequest::where('user_id', $user->id)
+                ->latest()
+                ->limit(3)
+                ->get([
+                    'id',
+                    'leave_type',
+                    'leave_kind',
+                    'start_date',
+                    'end_date',
+                    'amount',
+                    'status',
+                    'created_at'
+                ]),
+        ]);
+    }
 
-public function employeeAccess(Request $request): JsonResponse
+    public function employeeAccess(Request $request): JsonResponse
 {
     $user = $request->user();
     abort_unless(in_array($user?->role, ['employee', 'hr'], true), 403, 'Personal workspace only.');
@@ -287,4 +289,3 @@ public function employeeAccess(Request $request): JsonResponse
     ]);
 }
 }
- 

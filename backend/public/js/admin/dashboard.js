@@ -337,7 +337,6 @@
             const leave = data.leave || {};
             const discipline = data.discipline || {};
             const departments = data.departments || {};
-            const projects = data.projects || {};
             const roles = users.by_role || {};
 
             displayMetric(
@@ -359,7 +358,6 @@
             displayMetric("departments", departments.active);
             displayMetric("without-head", departments.without_head);
             displayMetric("face-enrollment", users.face_not_enrolled);
-            displayMetric("projects", projects.open);
             renderAttendance(attendance);
             renderLeave(leave);
             renderStrikes(discipline);

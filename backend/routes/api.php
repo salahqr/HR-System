@@ -10,9 +10,9 @@ use App\Http\Controllers\{
     LeaveRequestController,
     StrikeController,
     WarningController,
-    ProjectController,
-    TaskController,
-    WorkAttachmentController,
+    HolidayController,
+    AppraisalController,
+    SalaryController,
 };
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +21,7 @@ Route::get('/healthz', fn () => response()->json(['status' => 'ok']));
 /* ---------- Auth ---------- */
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
     Route::post('/login', 'login');
+    Route::post('/admin/login', 'adminLogin');
     Route::post('/refresh', 'refresh');
     Route::post('/forgot-password', 'forgotPassword');
     Route::post('/reset-password', 'resetPassword');
@@ -60,8 +61,32 @@ Route::prefix('departments')
         Route::put('/{department}', 'updateDepartment');
     });
 
+/* ---------- Holidays ---------- */
+Route::prefix('holidays')->controller(HolidayController::class)->middleware('jwt')->group(function () {
+    Route::get('/', 'index');
+    Route::post('/', 'store');
+    Route::put('/{holiday}', 'update');
+    Route::patch('/{holiday}/archive', 'archive');
+    Route::patch('/{holiday}/restore', 'restore');
+});
+
+/* ---------- Performance appraisals ---------- */
+Route::prefix('appraisals')->controller(AppraisalController::class)->middleware('jwt')->group(function () {
+    Route::get('/', 'index');
+    Route::get('/my', 'my');
+    Route::post('/', 'store');
+    Route::put('/{appraisal}', 'update');
+});
+
+/* ---------- Salary ---------- */
+Route::controller(SalaryController::class)->middleware('jwt')->group(function () {
+    Route::get('/salaries', 'index');
+    Route::get('/users/{user}/salary-history', 'history');
+    Route::post('/users/{user}/salary-changes', 'store');
+});
+
 /* ---------- Projects ---------- */
-Route::controller(ProjectController::class)
+Route::controller(\App\Http\Controllers\ProjectController::class)
     ->middleware('jwt')
     ->group(function () {
         Route::get('/projects/my', 'my');
@@ -77,7 +102,7 @@ Route::controller(ProjectController::class)
     });
 
 /* ---------- Tasks ---------- */
-Route::controller(TaskController::class)
+Route::controller(\App\Http\Controllers\TaskController::class)
     ->middleware('jwt')
     ->group(function () {
         Route::get('/tasks/my', 'my');
@@ -89,7 +114,7 @@ Route::controller(TaskController::class)
     });
 
 /* ---------- Private project/task attachments ---------- */
-Route::controller(WorkAttachmentController::class)
+Route::controller(\App\Http\Controllers\WorkAttachmentController::class)
     ->middleware('jwt')
     ->group(function () {
         Route::post('/projects/{project}/attachments', 'storeProject');
@@ -178,7 +203,7 @@ Route::get('/admin/dashboard', [DashboardController::class, 'admin'])
     ->middleware(['jwt', 'role:admin']);
 
 Route::get('/hr/reports/hr-summary', [DashboardController::class, 'hrSummary'])
-    ->middleware(['jwt', 'role:hr']);
+    ->middleware(['jwt', 'role:admin,hr']);
 Route::get('/employee/dashboard', [DashboardController::class, 'employee'])
     ->middleware('jwt');
 Route::get('/employee/access', [DashboardController::class, 'employeeAccess'])

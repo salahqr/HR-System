@@ -1,0 +1,20 @@
+.auth-portal-page .auth-portal-side .auth-story { max-width: 520px; }
+.auth-portal-card { width: min(100%, 520px); }
+.auth-portal-options { display: grid; gap: 10px; margin-top: 24px; }
+.auth-portal-option {
+  min-height: 78px; display: grid; grid-template-columns: 42px minmax(0, 1fr) 20px;
+  align-items: center; gap: 14px; padding: 14px 16px;
+  border: 1px solid var(--auth-border, #e2e8f0); border-radius: 13px;
+  background: #fff; color: var(--auth-navy, #121820); text-decoration: none;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.auth-portal-option:hover { border-color: #8ea8ca; box-shadow: 0 8px 22px rgba(18, 24, 32, .08); transform: translateY(-1px); }
+.auth-portal-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; background: #edf3fa; color: var(--auth-blue, #3968ac); font-size: 13px; font-weight: 800; }
+.auth-portal-option > span:nth-child(2) { min-width: 0; display: grid; gap: 4px; }
+.auth-portal-option strong { font-size: 14px; font-weight: 700; }
+.auth-portal-option small { color: var(--auth-muted, #64748b); font-size: 12px; line-height: 1.45; }
+.auth-portal-arrow { color: var(--auth-blue, #3968ac); font-size: 20px; }
+.auth-portal-option:focus-visible { outline: 3px solid rgba(57, 104, 172, .3); outline-offset: 2px; }
+.auth-role-caption { display: inline-flex; margin-bottom: 10px; color: var(--auth-blue, #3968ac); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.auth-change-portal { display: block; margin-bottom: 12px; text-align: center; }
+@media (max-width: 820px) { .auth-portal-option { min-height: 72px; } }

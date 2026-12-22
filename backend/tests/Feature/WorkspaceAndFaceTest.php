@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Department;
-use App\Models\Project;
 use App\Models\User;
 use App\Mail\FaceEnrollmentResetMail;
 use App\Mail\PasswordResetCodeMail;
@@ -12,7 +11,6 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
@@ -58,72 +56,20 @@ class WorkspaceAndFaceTest extends TestCase
             ->getJson('/api/employee/dashboard')
             ->assertOk();
 
-        $response->assertJsonPath('active_projects', 0)
-            ->assertJsonPath('open_tasks', 0)
-            ->assertJsonPath('leave_balance.medical_allowance', 40);
+        $response->assertJsonPath('leave_balance.medical_allowance', 40);
     }
 
-    public function test_department_head_and_project_manager_are_capabilities_not_roles(): void
+    public function test_department_head_is_reported_as_a_capability(): void
     {
         $department = Department::factory()->create();
         $head = $this->user('employee', ['department_id' => $department->id]);
-        $lead = $this->user('employee');
         $department->update(['head_id' => $head->id]);
-
-        $project = Project::create([
-            'id' => (string) Str::uuid(),
-            'name' => 'Delivery project',
-            'description' => null,
-            'lead_id' => $lead->id,
-            'start_date' => now()->toDateString(),
-            'due_date' => now()->addWeek()->toDateString(),
-            'status' => 'in_progress',
-        ]);
-        $project->departments()->sync([$department->id]);
 
         $headIdentity = $this->signInAs($head)
             ->getJson('/api/user/users/' . $head->id)
             ->assertOk();
         $headIdentity->assertJsonPath('user.role', 'employee')
-            ->assertJsonPath('user.is_head_of_department', true)
-            ->assertJsonPath('user.is_project_manager', false);
-
-        $leadIdentity = $this->signInAs($lead)
-            ->getJson('/api/user/users/' . $lead->id)
-            ->assertOk();
-        $leadIdentity->assertJsonPath('user.role', 'employee')
-            ->assertJsonPath('user.is_head_of_department', false)
-            ->assertJsonPath('user.is_project_manager', true);
-
-        $headProjects = $this->signInAs($head)
-            ->getJson('/api/projects/my?active=1')
-            ->assertOk();
-        $headProjects->assertJsonPath('data.0.id', $project->id)
-            ->assertJsonPath('data.0.can_manage', true);
-    }
-
-    public function test_department_head_can_create_a_project_in_the_department_they_head(): void
-    {
-        $department = Department::factory()->create();
-        $head = $this->user('employee', ['department_id' => $department->id]);
-        $lead = $this->user('employee', ['department_id' => $department->id]);
-        $department->update(['head_id' => $head->id]);
-
-        $response = $this->signInAs($head)
-            ->postJson('/api/projects', [
-                'name' => 'Head-created project',
-                'lead_id' => $lead->id,
-                'start_date' => now()->toDateString(),
-                'due_date' => now()->addWeek()->toDateString(),
-                'department_ids' => [$department->id],
-            ])
-            ->assertCreated()
-            ->assertJsonPath('name', 'Head-created project');
-
-        $this->assertDatabaseHas('projects', [
-            'id' => $response->json('id'),
-            'name' => 'Head-created project',
-        ]);
+            ->assertJsonPath('user.is_head_of_department', true);
     }
 
     public function test_department_head_can_update_only_their_department_details(): void
@@ -157,76 +103,6 @@ class WorkspaceAndFaceTest extends TestCase
 
         $this->signInAs($head)
             ->putJson('/api/departments/' . $department->id, ['head_id' => null])
-            ->assertForbidden();
-    }
-
-    public function test_project_manager_can_create_and_manage_a_project_in_a_department_they_lead(): void
-    {
-        $department = Department::factory()->create();
-        $manager = $this->user('employee', ['department_id' => $department->id]);
-        $existing = Project::create([
-            'id' => (string) Str::uuid(),
-            'name' => 'Existing project',
-            'description' => null,
-            'lead_id' => $manager->id,
-            'start_date' => now()->toDateString(),
-            'due_date' => now()->addWeek()->toDateString(),
-            'status' => 'in_progress',
-        ]);
-        $existing->departments()->sync([$department->id]);
-
-        $this->signInAs($manager)
-            ->getJson('/api/employee/access')
-            ->assertOk()
-            ->assertJsonPath('project_creation_departments.0.id', $department->id);
-
-        $response = $this->signInAs($manager)
-            ->postJson('/api/projects', [
-                'name' => 'Manager-created project',
-                'lead_id' => $manager->id,
-                'start_date' => now()->toDateString(),
-                'due_date' => now()->addWeek()->toDateString(),
-                'department_ids' => [$department->id],
-            ])
-            ->assertCreated()
-            ->assertJsonPath('name', 'Manager-created project');
-
-        $projectId = $response->json('id');
-        $this->signInAs($manager)
-            ->getJson('/api/projects/' . $projectId)
-            ->assertOk()
-            ->assertJsonPath('can_manage', true);
-
-        $this->signInAs($manager)
-            ->putJson('/api/projects/' . $projectId, ['name' => 'Updated manager project'])
-            ->assertOk()
-            ->assertJsonPath('name', 'Updated manager project');
-
-        $otherDepartment = Department::factory()->create();
-        $this->signInAs($manager)
-            ->postJson('/api/projects', [
-                'name' => 'Out-of-scope project',
-                'lead_id' => $manager->id,
-                'start_date' => now()->toDateString(),
-                'due_date' => now()->addWeek()->toDateString(),
-                'department_ids' => [$otherDepartment->id],
-            ])
-            ->assertForbidden();
-    }
-
-    public function test_an_employee_without_department_head_or_project_lead_access_cannot_create_projects(): void
-    {
-        $department = Department::factory()->create();
-        $employee = $this->user('employee', ['department_id' => $department->id]);
-
-        $this->signInAs($employee)
-            ->postJson('/api/projects', [
-                'name' => 'Unauthorized project',
-                'lead_id' => $employee->id,
-                'start_date' => now()->toDateString(),
-                'due_date' => now()->addWeek()->toDateString(),
-                'department_ids' => [$department->id],
-            ])
             ->assertForbidden();
     }
 

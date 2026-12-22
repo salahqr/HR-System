@@ -4,9 +4,10 @@
 @push('styles')
 <link rel="stylesheet" href="{{ asset('css/admin/project-common.css') }}">
 <link rel="stylesheet" href="{{ asset('css/admin/project-show.css') }}">
+<link rel="stylesheet" href="{{ asset('css/presence-page-palette.css') }}?v=3">
 @endpush
 @section('content')
-<section data-project-detail data-project-id="{{ $id }}">
+<section data-page-workspace data-project-detail data-project-id="{{ $id }}">
   <div class="page-heading">
     <div><h1 data-project-title>Loading project…</h1><p data-project-subtitle>Project overview, departments, members and tasks.</p></div>
     <a class="button button-secondary" href="{{ route('terviq.admin.projects.index') }}">Back to projects</a>
@@ -52,7 +53,7 @@
   </section>
 
   <!-- Task dialog -->
-  <dialog class="app-dialog dialog-sm" data-task-dialog aria-labelledby="task-dialog-title">
+  <section class="workspace-page" data-task-dialog aria-labelledby="task-dialog-title" hidden>
     <form class="dialog-form" data-task-form>
       <header class="dialog-header">
         <div class="dialog-heading">
@@ -106,10 +107,10 @@
         <button class="button" type="submit"><span data-task-submit-label>Create task</span></button>
       </footer>
     </form>
-  </dialog>
+  </section>
 
   <!-- Member dialog -->
-  <dialog class="app-dialog dialog-sm" data-member-dialog aria-labelledby="member-dialog-title">
+  <section class="workspace-page" data-member-dialog aria-labelledby="member-dialog-title" hidden>
     <form class="dialog-form" data-member-form>
       <header class="dialog-header">
         <div class="dialog-heading">
@@ -137,9 +138,9 @@
         <button class="button" type="submit">Add member</button>
       </footer>
     </form>
-  </dialog>
+  </section>
 </section>
 @endsection
 @push('scripts')
-<script src="{{ asset('js/admin/project-show.js') }}" defer></script>
+<script src="{{ asset('js/admin/project-show.js') }}?v=2" defer></script>
 @endpush

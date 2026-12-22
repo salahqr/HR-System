@@ -8,7 +8,6 @@
 
 @section('content')
 <section class="role-dashboard" data-hr-dashboard
-         data-project-route-template="{{ route('terviq.admin.projects.show', ['id' => '__TERVIQ_ID__']) }}"
          data-user-route-template="{{ route('terviq.admin.users.show', ['id' => '__TERVIQ_ID__']) }}">
 
   <header class="hr-hero">
@@ -21,8 +20,6 @@
          href="{{ route('terviq.admin.users.index', ['create' => 1], false) }}">+ Employee</a>
       <a class="button button-secondary" target="_blank" rel="noopener noreferrer"
          href="{{ route('terviq.admin.departments.index', ['create' => 1], false) }}">+ Department</a>
-      <a class="button button-secondary" target="_blank" rel="noopener noreferrer"
-         href="{{ route('terviq.admin.projects.index', ['create' => 1], false) }}">+ Project</a>
       <button type="button" class="button button-secondary" data-refresh>Refresh</button>
       <button type="button" class="button button-secondary" data-export disabled>Export CSV</button>
     </div>
@@ -40,7 +37,6 @@
       <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="employees">Employees</button>
       <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="discipline">Warnings</button>
       <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="departments">Departments</button>
-      <button type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="projects">Projects</button>
     </div>
 
     <div class="hr-pane" role="tabpanel" data-tabpanel="attendance" data-section="attendance">
@@ -69,10 +65,6 @@
       <a class="hr-panel-link" href="{{ route('terviq.admin.departments.index') }}">Manage departments</a>
     </div>
 
-    <div class="hr-pane" role="tabpanel" data-tabpanel="projects" data-section="projects" hidden>
-      <div class="hr-scroll" data-body></div>
-      <a class="hr-panel-link" href="{{ route('terviq.admin.projects.index') }}">Open project directory</a>
-    </div>
   </section>
 </section>
 @endsection

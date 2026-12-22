@@ -1,10 +1,7 @@
-import asyncio
-import hashlib
-import hmac
 import json
 import os
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -12,7 +9,6 @@ import index
 
 
 TOKEN = "service-test-token"
-WEBHOOK_SECRET = "webhook-test-secret"
 USER_ID = "20000000-0000-0000-0000-000000000001"
 FRAMES = ["data:image/jpeg;base64,ZmFrZS1mcmFtZQ=="] * 5
 
@@ -53,7 +49,6 @@ class FaceServiceApiTests(unittest.TestCase):
             os.environ,
             {
                 "FACE_SERVICE_TOKEN": TOKEN,
-                "FACERECOGNITION_WEBHOOK_SECRET": WEBHOOK_SECRET,
             },
         )
         self.environment.start()
@@ -78,7 +73,6 @@ class FaceServiceApiTests(unittest.TestCase):
         with (
             patch.object(index, "embedding_for_frames", return_value=[0.1] * 128),
             patch.object(index, "find_user", return_value=(USER_ID, 0.98)),
-            patch.object(index, "call_laravel", new_callable=AsyncMock) as callback,
         ):
             response = self.client.post(
                 "/recognize",
@@ -88,14 +82,11 @@ class FaceServiceApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "wrong_user")
-        callback.assert_not_awaited()
 
-    def test_matching_scan_calls_laravel_and_returns_its_attendance_result(self):
-        callback = AsyncMock(return_value={"result": "check_in"})
+    def test_matching_scan_returns_the_recognized_user(self):
         with (
             patch.object(index, "embedding_for_frames", return_value=[0.1] * 128),
             patch.object(index, "find_user", return_value=(USER_ID, 0.98)),
-            patch.object(index, "call_laravel", callback),
         ):
             response = self.client.post(
                 "/recognize",
@@ -105,19 +96,14 @@ class FaceServiceApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "recognized")
-        self.assertEqual(response.json()["laravel"]["result"], "check_in")
-        callback.assert_awaited_once()
-        args = callback.await_args.args
-        self.assertEqual(args[0], "/attendance/recognize")
-        self.assertEqual(args[1]["user_id"], USER_ID)
+        self.assertEqual(response.json()["user_id"], USER_ID)
+        self.assertEqual(response.json()["confidence"], 0.98)
 
-    def test_enrollment_stores_uuid_embedding_and_confirms_with_laravel(self):
+    def test_enrollment_stores_uuid_embedding_and_returns_success_synchronously(self):
         connection = FakeConnection()
-        callback = AsyncMock(return_value={"message": "Face enrollment completed."})
         with (
             patch.object(index, "embedding_for_frames", return_value=[0.2] * 128),
             patch.object(index, "get_database", return_value=connection),
-            patch.object(index, "call_laravel", callback),
         ):
             response = self.client.post(
                 "/enroll",
@@ -131,10 +117,7 @@ class FaceServiceApiTests(unittest.TestCase):
         self.assertTrue(connection.closed)
         self.assertEqual(connection.fake_cursor.params[-1][0], USER_ID)
         self.assertEqual(len(json.loads(connection.fake_cursor.params[-1][1])), 128)
-        callback.assert_awaited_once_with(
-            "/webhooks/faceRecognition",
-            {"user_id": USER_ID, "status": "enrolled"},
-        )
+        self.assertEqual(response.json()["message"], "Face enrollment completed.")
 
     def test_delete_enrollment_removes_the_matching_user_embedding(self):
         connection = FakeConnection()
@@ -150,40 +133,6 @@ class FaceServiceApiTests(unittest.TestCase):
         self.assertEqual(connection.fake_cursor.params[-1], (USER_ID,))
         self.assertTrue(connection.committed)
         self.assertTrue(connection.closed)
-
-    def test_laravel_callback_signature_covers_the_exact_json_body(self):
-        class MockResponse:
-            def raise_for_status(self):
-                return None
-
-            def json(self):
-                return {"message": "ok"}
-
-        class MockClient:
-            def __init__(self, *args, **kwargs):
-                pass
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *args):
-                return False
-
-            async def post(self, url, content, headers):
-                expected = hmac.new(
-                    WEBHOOK_SECRET.encode(),
-                    content,
-                    hashlib.sha256,
-                ).hexdigest()
-                self.assert_url = url
-                assert headers["X-Signature"] == expected
-                return MockResponse()
-
-        payload = {"user_id": USER_ID, "status": "enrolled"}
-        with patch.object(index.httpx, "AsyncClient", MockClient):
-            result = asyncio.run(index.call_laravel("/webhooks/faceRecognition", payload))
-        self.assertEqual(result, {"message": "ok"})
-
 
 if __name__ == "__main__":
     unittest.main()

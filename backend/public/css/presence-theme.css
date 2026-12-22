@@ -1,0 +1,48 @@
+/* Colors for the public landing and sign-in pages */
+body:has(.hero), body:has(.sign-in-page) {
+  --primary: #5949c6;
+  --primary-hover: #4636aa;
+  --accent: #087e83;
+  --accent-hover: #06656a;
+  --sidebar: #20243f;
+  --landing-wash: #f1f0fc;
+  --landing-card: #fbfaff;
+  --landing-teal-wash: #d9f3ed;
+  --landing-blue-wash: #e6e7ff;
+  --border: #dedfee;
+}
+body .hero {
+  --mint: #8ee5ce;
+  --sky: #b3b6ff;
+  --soft: #d2dbee;
+  background: radial-gradient(ellipse at 88% 18%, #354b77, transparent 55%),
+              linear-gradient(130deg, #20243f, #253855 58%, #214652);
+}
+body .hero .g { background-image: linear-gradient(105deg, #bbb1ff, #85e6d0); }
+body .hero .btn-p { background: #a0ead5; color: #172e39; border-color: #a0ead5; }
+body .hero .btn-p:hover { background: #c0f6e6; }
+body .hero .btn-o { color: #edf1ff; border-color: #8492b2; }
+body .office-scene { border-color: #657699; }
+body .office-scene .arrival-caption { background: #252f4a; }
+body .band, body .cta-s {
+  background: linear-gradient(120deg, #5949c6, #416ba5 52%, #087e83);
+}
+body .sign-in-page .auth-side {
+  background: radial-gradient(ellipse at 90% 10%, #4d598b, transparent 55%),
+              linear-gradient(145deg, #242746, #234d61);
+}
+body .sign-in-page .auth-main { background: linear-gradient(145deg, #eae6ff, #edf8f7 75%); }
+body .sign-in-page .auth-card {
+  border-color: #ddd9f2;
+  box-shadow: 0 22px 60px rgba(49, 41, 105, .12);
+}
+body .sign-in-page .auth-role-caption { color: #5949c6; }
+body .sign-in-page .auth-form .button {
+  background: linear-gradient(105deg, #5949c6, #386fa8);
+  color: #fff;
+}
+body .sign-in-page .auth-form .button:hover { background: #4636aa; }
+body .admin-sign-in .auth-side {
+  background: radial-gradient(ellipse at 90% 10%, #65588e, transparent 55%),
+              linear-gradient(145deg, #252744, #3e3866);
+}

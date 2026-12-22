@@ -90,6 +90,7 @@
     return item;
   }
 
+  // Tabs that follow the URL hash (#info, #leave ...). onShow runs every time a tab opens.
   function projectCard(project, opts = {}) {
     const total = Number(project.tasks_total) || 0;
     const done = Number(project.tasks_done) || 0;
@@ -172,6 +173,12 @@
         button.setAttribute("aria-selected", String(on));
       });
       panels.forEach((panel) => { panel.hidden = panel.dataset.tabPanel !== key; });
+      root.querySelectorAll("[data-profile-section]").forEach((link) => {
+        const active = link.dataset.profileSection === (key === "info" ? "profile" : key);
+        link.classList.toggle("is-active", active);
+        if (active) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
       if (onShow) onShow(key);
     }
 
@@ -186,6 +193,7 @@
   }
 
   // Confirms the session and that the account is an employee.
+   // Confirms the session and that the account is an employee.
   async function identity() {
     const ready = window.TerviqSessionReady
       ? await Promise.resolve(window.TerviqSessionReady).catch(() => false)
@@ -195,8 +203,19 @@
     try {
       const result = await api.get("/auth/nme");
       const person = result && (result.user || result);
-      const isHrPersonalView = document.body.dataset.personalView === "true" && person && person.role === "hr";
-      if (person && person.role && person.role !== "employee" && !isHrPersonalView) {
+      const role = String((person && person.role) || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      const path = window.location.pathname.replace(/\/+$/, "");
+
+      const isEmployee = ["employee", "department_head"].includes(role);
+      const isAdminPreview =
+        document.body.dataset.adminPreview === "true" &&
+        role === "admin" &&
+        path === "/employee/dashboard";
+      const isHrPersonal =
+        document.body.dataset.personalView === "true" &&
+        ["hr", "supervisor_hr", "hr_supervisor"].includes(role);
+
+      if (person && role && !isEmployee && !isAdminPreview && !isHrPersonal) {
         return { error: true, message: "This page is only for employee accounts." };
       }
       return { person };

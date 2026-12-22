@@ -32,7 +32,7 @@ class UserFactory extends Factory
                 'Backend Developer',
                 'Frontend Developer',
                 'UI/UX Designer',
-                'Project Manager',
+                'Operations Manager',
                 'Accountant',
                 'HR Specialist',
                 'Marketing Specialist',

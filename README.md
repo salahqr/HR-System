@@ -35,7 +35,7 @@ HR System/
 ```
 Browser --- cookie (JWT) ---> Laravel (pages + /api) ---> MySQL
                                   ^           |
-                  webhook         |           | HTTP + service key
+                              HTTP request/response + service key
                                   |           v
                              Python FastAPI (YuNet, SFace, MiniFASNet)
                                   |
@@ -43,7 +43,7 @@ Browser --- cookie (JWT) ---> Laravel (pages + /api) ---> MySQL
 ```
 
 - The browser talks only to Laravel. It never calls the face service.
-- The face service sends the matched user id to Laravel. Laravel applies the match threshold and all the time rules.
+- Laravel sends face frames to the Python service and receives the matched user id. Laravel applies the match threshold and all the time rules.
 - Raw camera images are never stored.
 
 ## Tech stack
@@ -118,7 +118,7 @@ php artisan serve
 
 The app is at http://127.0.0.1:8000. Project and task attachments are stored through `storage:link`.
 
-Start the scheduler in another terminal. It marks Absent, On leave, and Incomplete at the end of each day:
+Start the scheduler in another terminal. It creates each department's daily attendance rows at 03:00 in that department's timezone. Active holidays and non-working days are skipped:
 
 ```bash
 php artisan schedule:work
@@ -151,7 +151,7 @@ Face service endpoints (called by Laravel only):
 
 | Method | Endpoint            | Purpose                                                                 |
 | ------ | ------------------- | ----------------------------------------------------------------------- |
-| POST   | `/enroll`           | Start enrollment for a user (async, result sent to the Laravel webhook) |
+| POST   | `/enroll`           | Enroll a user synchronously and return the result to Laravel             |
 | DELETE | `/enroll/{user_id}` | Remove a user's embedding                                               |
 | POST   | `/recognize`        | Liveness check, then match a face                                       |
 | GET    | `/health`           | Service is up                                                           |
@@ -185,6 +185,7 @@ Admin and HR share the `admin/*` pages. The content changes by role.
 | `/employee/profile`, `/employee/projects`                  | Employee pages                  |
 | `/admin/users`, `/admin/attendance`, `/admin/departments`  | People, attendance, departments |
 | `/admin/discipline`, `/admin/leave-requests`               | Warnings, strikes, and leave    |
+| `/admin/holidays`                                          | Company holidays (Admin only)   |
 | `/admin/projects`, `/admin/projects/{id}`                  | Projects                        |
 
 Run `php artisan route:list` to see every web and API route.
@@ -211,7 +212,7 @@ Before launch, test the liveness check by hand with a printed photo, a phone scr
 
 | Problem                        | Check                                                                                                                                 |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Face enrollment never finishes | The face service is running and the service keys match in both `.env` files. The webhook needs `APP_URL` to be reachable from Python. |
+| Face enrollment fails | The face service is running, the service keys match in both `.env` files, and its model files and face database are available. |
 | Camera does not open           | Another app is using the webcam, or the face service is running on a machine without one.                                             |
 | Emails do not arrive           | The `MAIL_*` values in `backend/.env`. Try the log mailer while developing.                                                           |
 | Cannot log in                  | The user may be archived, or the cookie is blocked by the browser.                                                                    |

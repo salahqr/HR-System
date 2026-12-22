@@ -1,0 +1,169 @@
+/* PresenceHR page colors follow the tokens in index.css. */
+:where(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects], .sign-in-page, body:has(.hero)) {
+  --page-ink: var(--text);
+  --page-muted: var(--muted);
+  --page-line: var(--border);
+  --page-surface: var(--surface);
+  --page-blue: var(--landing-blue-wash);
+  --page-teal: var(--landing-teal-wash);
+}
+:is(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects]) :is(h1, h2, h3, .field-label) {
+  color: var(--text);
+}
+:is(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects]) :is(.page-heading p, .field-help, .emp-muted) {
+  color: var(--muted);
+}
+:is(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects]) :is(.dept-eyebrow, .eyebrow) {
+  color: var(--accent-hover);
+}
+:is(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects]) :is(.table-shell, .content-card, .panel, .emp-panel, .emp-manage-section) {
+  background: var(--bg);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+:is(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects]) :is(.people-summary, .project-header-card, .project-filter-bar, .emp-hero) {
+  background: linear-gradient(120deg, var(--landing-wash), var(--landing-card));
+  border-color: var(--border);
+  color: var(--text);
+}
+:is(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects]) :is(.people-summary-icon, .people-summary-tag, .emp-kicker) {
+  background: var(--landing-teal-wash);
+  color: var(--accent-hover);
+}
+.workspace-page:is([data-project-dialog], [data-manage-dialog], [data-view-dialog], [data-task-dialog], [data-member-dialog], [data-person-dialog], [data-appraisal-dialog]) {
+  background: linear-gradient(180deg, var(--landing-wash), var(--bg) 190px);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.workspace-page :is(.project-form-heading, .person-form-section, .emp-fieldset, .attachment-section) {
+  background: var(--landing-card);
+  border-color: var(--border);
+  color: var(--text);
+}
+.workspace-page :is(.project-form-heading > span, .person-form-section span) {
+  background: var(--accent);
+  color: var(--bg);
+}
+.workspace-page :is(.project-form-heading p, .field-help, .emp-dialog-head p, .emp-optional) { color: var(--muted); }
+.workspace-page :is(.dialog-header h2, .emp-dialog-head h2, .emp-manage-section h3) { color: var(--text); }
+.workspace-page :is(.dialog-header h2, .emp-dialog-head h2)::before { color: var(--accent-hover); }
+.workspace-page :is(.dialog-header, .emp-dialog-head, .dialog-footer, .emp-dialog-actions) { border-color: var(--border); }
+.workspace-page :is(.control, input:not([type="checkbox"]), select, textarea) {
+  background-color: var(--bg);
+  color: var(--text);
+  border-color: var(--border);
+}
+.workspace-page :is(.control, input, select, textarea):focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.workspace-page .emp-check:has(input:checked) {
+  background: var(--landing-teal-wash);
+  border-color: var(--accent);
+  color: var(--accent-hover);
+}
+.workspace-page :is(.emp-inline, .emp-inline-form, .user-form-note) { background: var(--landing-wash); color: var(--text); }
+:is(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects]) .button:is(.button-primary, [type="submit"]):not(.button-secondary):not(.button-danger) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--bg);
+}
+:is(.people-page, [data-projects-page], [data-project-detail], [data-emp-projects]) .button:is(.button-primary, [type="submit"]):not(.button-secondary):not(.button-danger):hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+body:has(.sign-in-page) .sign-in-page .auth-side {
+  background: linear-gradient(145deg, var(--sidebar), var(--sidebar-wave-fill));
+  color: var(--bg);
+}
+body:has(.sign-in-page) .sign-in-page .auth-main { background: linear-gradient(145deg, var(--landing-blue-wash), var(--landing-card)); }
+body:has(.sign-in-page) .sign-in-page .auth-card {
+  background: var(--bg);
+  border-color: var(--border);
+  box-shadow: var(--shadow-raised);
+  color: var(--text);
+}
+body:has(.sign-in-page) .sign-in-page :is(.auth-role-caption, .sign-in-eyebrow) { color: var(--accent-hover); }
+body:has(.sign-in-page) .sign-in-page .auth-side :is(.sign-in-eyebrow, .auth-story .eyebrow) { color: var(--landing-teal-wash); }
+body:has(.sign-in-page) .sign-in-page .auth-form .button {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--bg);
+}
+body:has(.sign-in-page) .sign-in-page .auth-form .button:hover { background: var(--primary-hover); }
+body:has(.sign-in-page) .sign-in-page :is(.auth-lead, .sign-in-preview-note) { color: var(--muted); }
+body:has(.hero) .hero {
+  --mint: var(--accent);
+  --sky: var(--primary);
+  --soft: var(--muted);
+  background: linear-gradient(120deg, var(--landing-card), var(--landing-wash) 60%, var(--landing-teal-wash));
+  color: var(--text);
+}
+body:has(.hero) .hero :is(.lead, .office-credit, .badge, .hero-highlights li) { color: var(--muted); }
+body:has(.hero) .hero .g { color: var(--primary); background: none; animation: none; }
+body:has(.hero) .hero .btn-p { background: var(--primary); border-color: var(--primary); color: var(--bg); }
+body:has(.hero) .hero .btn-p:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+body:has(.hero) .hero .btn-o { background: var(--bg); border-color: var(--border); color: var(--primary-hover); }
+body:has(.hero) #hd, body:has(.hero) #hd.solid { background: var(--landing-card); color: var(--text); }
+body:has(.hero) #hd .wrap, body:has(.hero) #hd nav a { color: var(--text); }
+body:has(.hero) .story, body:has(.hero) .roles { background: var(--landing-wash); }
+body:has(.hero) :is(.features, .tile:not(.t-f), .rl, .demo) { background: var(--bg); color: var(--text); }
+body:has(.hero) :is(.stage, .try, .mnav, .t-f, footer) {
+  --soft: var(--sidebar-text);
+  background-color: var(--sidebar);
+  color: var(--bg);
+}
+body:has(.hero) :is(.band, .cta-s) {
+  background: linear-gradient(120deg, var(--primary-hover), var(--primary) 55%, var(--accent-hover));
+  color: var(--bg);
+}
+body .workspace-page.workspace-page:is([data-project-dialog], [data-manage-dialog], [data-view-dialog], [data-task-dialog], [data-member-dialog], [data-person-dialog], [data-appraisal-dialog]) {
+  background: linear-gradient(180deg, var(--landing-wash), var(--bg) 190px);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+body .workspace-page.workspace-page :is(.project-form-heading, .person-form-section, .emp-fieldset, .attachment-section) {
+  background: var(--landing-card);
+  border-color: var(--border);
+  color: var(--text);
+}
+body .workspace-page.workspace-page :is(.project-form-heading > span, .person-form-section span) {
+  background: var(--accent);
+  color: var(--bg);
+}
+body .workspace-page.workspace-page :is(.control, input:not([type="checkbox"]), select, textarea) {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+body .workspace-page.workspace-page :is(.emp-manage-section, .emp-inline, .emp-inline-form, .user-form-note) {
+  background: var(--landing-card);
+  border-color: var(--border);
+  color: var(--text);
+}
+body .workspace-page.workspace-page :is(h2, h3, .field-label, .field label) { color: var(--text); }
+body .workspace-page.workspace-page :is(p, .field-help, .emp-optional) { color: var(--muted); }
+body:has(.hero) .hero .office-hero-copy :is(.badge, .hero-highlights li) {
+  background: var(--landing-card);
+  border-color: var(--border);
+  color: var(--accent-hover);
+}
+body:has(.hero) .hero .office-hero-copy .lead,
+body:has(.hero) .hero .office-hero-copy .office-credit { color: var(--muted); }
+body:has(.hero) .office-scene .arrival-caption {
+  background: var(--landing-card);
+  border-color: var(--border);
+  color: var(--text);
+}
+body:has(.hero) :is(.chap p, .tile:not(.t-f) p, .rl p) { color: var(--muted); }
+body:has(.hero) :is(.hero, .features, .story, .roles) :focus-visible,
+body:has(.sign-in-page) .sign-in-page :focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+body:has(.sign-in-page) .sign-in-page :is(.auth-role-caption, .auth-lead, .sign-in-preview-note) {
+  color: var(--muted);
+}
+body:has(.sign-in-page) .sign-in-page .auth-side :is(h1, h2) { color: var(--bg); }
+body:has(.sign-in-page) .sign-in-page .auth-side :is(p, .admin-story-details span) { color: var(--sidebar-text); }

@@ -1,0 +1,47 @@
+/* First screen of the PresenceHR landing page */
+.hero .office-hero-copy { max-width: 580px; }
+.hero .office-hero-copy .badge {
+  margin-bottom: 10px;
+  background: rgba(159, 231, 213, .12);
+  border-color: rgba(159, 231, 213, .28);
+  color: #b8f3e2;
+  letter-spacing: .04em;
+}
+.hero .office-hero-copy h1 {
+  max-width: 15ch;
+  margin: 12px 0 16px;
+  font-size: clamp(2.5rem, 4.5vw, 4.25rem);
+  line-height: 1.06;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+.hero .office-hero-copy .lead {
+  max-width: 48ch;
+  color: #d4dfed;
+  font-size: clamp(1rem, 1.4vw, 1.16rem);
+  line-height: 1.6;
+  margin: 0 0 18px;
+}
+.hero-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+.hero-highlights li {
+  border: 1px solid rgba(195, 213, 240, .25);
+  border-radius: 20px;
+  padding: 5px 11px;
+  color: #e2eaf7;
+  background: rgba(255, 255, 255, .06);
+  font-size: .8rem;
+  font-weight: 600;
+}
+.hero .office-credit { margin-top: 15px; color: #b9c9de; font-size: .8rem; }
+.hero .cta .btn { min-height: 46px; }
+@media (max-width: 900px) {
+  .hero .office-hero-copy h1 { max-width: 17ch; font-size: clamp(2.35rem, 7vw, 3.8rem); }
+  .hero .hero-in { gap: 24px; }
+}

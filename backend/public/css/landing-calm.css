@@ -1,0 +1,86 @@
+/* PresenceHR landing colors */
+body .hero {
+  --mint: #0f766e;
+  --sky: #3968ac;
+  --soft: #405966;
+  color: #183343;
+  background: radial-gradient(ellipse at 82% 28%, #d4e9e2 0%, transparent 52%),
+              linear-gradient(120deg, #f2f6f8 0%, #e4eff0 58%, #dcebe6 100%);
+}
+body .hero::before {
+  background: radial-gradient(480px circle at var(--hx, 70%) var(--hy, 30%), rgba(92, 160, 151, .09), transparent 65%);
+}
+body .hero .aurora i { opacity: .14; filter: blur(95px); }
+body .hero .aurora i:nth-child(3) { background: #7fa8bb; opacity: .1; }
+body .hero .g { background-image: linear-gradient(105deg, #3968ac, #0f766e); }
+body .hero .lead, body .hero .office-credit { color: #405966; }
+body .hero .office-credit strong { color: #203b4b; }
+body .hero .badge, body .hero .hero-highlights li {
+  color: #365564;
+  background: rgba(255,255,255,.55);
+  border-color: #c3d8db;
+}
+body .hero .btn-p { background: #3968ac; border-color: #3968ac; color: white; box-shadow: 0 6px 16px rgba(57,104,172,.18); }
+body .hero .btn-p:hover { background: #2f5590; border-color: #2f5590; }
+body .hero .btn-o { color: #28556a; border-color: #9bb6be; background: rgba(255,255,255,.38); }
+body .hero .btn-o:hover { background: rgba(255,255,255,.75); }
+body:has(.hero) #hd { color: #183343; }
+body:has(.hero) #hd.solid { background: rgba(242,247,247,.96); box-shadow: 0 1px 0 #cbdcde; }
+body:has(.hero) #hd nav a { color: #405966; }
+body .office-scene {
+  border-color: #adc7ca;
+  background: #7797a7;
+  box-shadow: 0 20px 45px rgba(45,82,96,.17);
+}
+body .office-scene .arrival-caption { background: #f0f6f4; color: #244551; border-color: #c7dad9; }
+.arrival-heading small { color: #526d78; }
+.office-door-left, .office-door-right {
+  transform-box: fill-box;
+  animation: office-door-open 3s ease-in-out infinite;
+}
+.office-door-left { transform-origin: left center; --door-skew: -7deg; }
+.office-door-right { transform-origin: right center; --door-skew: 7deg; }
+@keyframes office-door-open {
+  0%, 45%, 100% { transform: scaleX(.88) skewY(0deg); }
+  65%, 83% { transform: scaleX(.32) skewY(var(--door-skew)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .office-door-left, .office-door-right { animation: none; transform: scaleX(.55); }
+}
+/* Text contrast on the landing page */
+body:has(.hero) #hd, body:has(.hero) #hd.solid {
+  background: rgba(242, 247, 247, .98);
+  color: #183343;
+  box-shadow: 0 1px 0 #cbdcde;
+}
+body:has(.hero) #hd .wrap, body:has(.hero) #hd .logo { color: #183343; }
+body:has(.hero) #hd nav a { color: #304b59; opacity: 1; font-weight: 600; }
+body:has(.hero) #hd nav a:hover, body:has(.hero) #hd nav a.on { color: #0f625c; }
+body .hero .g {
+  color: #28588b;
+  background: none;
+  animation: none;
+}
+body .hero .lead, body .hero .office-credit { color: #344f5d; }
+body .hero .badge, body .hero .hero-highlights li { color: #304d5b; }
+body .chap { opacity: 1; }
+body .chap:not(.act) h3 { color: #294453; }
+body .chap p, body .tile:not(.t-f) p, body .rl p { color: #344d5c; }
+body .stage, body .try, body .mnav, body .t-f, body footer {
+  --soft: #d5e2e9;
+}
+body .try .lead, body .stage .sbar, body .stage .tl-head small,
+body .mnav ul, body .t-f p, body footer { color: #d5e2e9; }
+body .office-scene .arrival-caption { color: #244551; }
+body .arrival-heading small { color: #405b66; }
+body .hero .office-hero-copy .lead {
+  color: #263f4d;
+}
+body .hero .office-hero-copy .badge {
+  color: #164f4b;
+  background: #e0efeb;
+  border-color: #a6c8c0;
+}
+body .hero .office-hero-copy .badge i {
+  background: #0f766e;
+}

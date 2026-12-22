@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 use App\Models\{LeaveRequest, User};
+use App\Models\Holiday;
 use Carbon\CarbonPeriod;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -65,33 +67,41 @@ class LeaveRequestController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
+        abort_unless(in_array($user->role, ['employee', 'hr'], true), 403, 'Only employees and HR users can request leave.');
+        abort_if(!$user->department, 422, 'A department is required to request leave.');
         $data = $this->validated($request);
-        $data['amount'] = $this->calcAmount($user, $data);
 
-        $this->assertValid($user, $data);
+        return DB::transaction(function () use ($user, $data) {
+            $lockedUser = User::with('department')->lockForUpdate()->findOrFail($user->id);
+            $data['amount'] = $this->calcAmount($lockedUser, $data);
+            $this->assertValid($lockedUser, $data);
 
-        return response()->json(
-            LeaveRequest::create($data + ['user_id' => $user->id]), 201
-        );
+            return response()->json(
+                LeaveRequest::create($data + ['user_id' => $lockedUser->id]), 201
+            );
+        });
     }
 
     // ---------- update: owner edits own pending request ----------
 
     public function update(Request $request, string $id)
     {
-        $user  = $request->user();
-        $leave = LeaveRequest::findOrFail($id);
-
-        abort_unless($leave->user_id === $user->id, 403);
-        abort_unless($leave->status === 'pending', 422, 'Only pending requests can be edited.');
-
+        $user = $request->user();
         $data = $this->validated($request);
-        $data['amount'] = $this->calcAmount($user, $data);
 
-        $this->assertValid($user, $data, $leave->id);
+        return DB::transaction(function () use ($user, $id, $data) {
+            $leave = LeaveRequest::lockForUpdate()->findOrFail($id);
+            abort_unless($leave->user_id === $user->id, 403);
+            abort_unless($leave->status === 'pending', 422, 'Only pending requests can be edited.');
 
-        $leave->update($data);
-        return $leave->fresh();
+            $lockedUser = User::with('department')->lockForUpdate()->findOrFail($user->id);
+            abort_if(!$lockedUser->department, 422, 'A department is required to request leave.');
+            $data['amount'] = $this->calcAmount($lockedUser, $data);
+            $this->assertValid($lockedUser, $data, $leave->id);
+
+            $leave->update($data);
+            return $leave->fresh();
+        });
     }
 
     // ---------- decide: HR / admin approve or reject ----------
@@ -111,9 +121,13 @@ class LeaveRequestController extends Controller
             abort_unless($leave->status === 'pending', 422, 'Already decided.');
 
             if ($data['status'] === 'approved') {
-                abort_if($this->remaining($owner, $leave->leave_type) < $leave->amount,
+                abort_if($this->remaining(
+                    $owner,
+                    $leave->leave_type,
+                    Carbon::parse($leave->start_date)->year,
+                    $leave->id
+                ) < $leave->amount,
                     422, 'Not enough balance.');
-                $owner->increment($leave->leave_type . '_used', $leave->amount);
             }
 
             $leave->update([
@@ -136,8 +150,6 @@ class LeaveRequestController extends Controller
 
             if ($leave->status === 'approved') {
                 abort_unless($leave->start_date->isFuture(), 422, 'Leave already started.');
-                User::whereKey($leave->user_id)
-                    ->decrement($leave->leave_type . '_used', $leave->amount); // refund
             } else {
                 abort_unless($leave->status === 'pending', 422, 'Cannot cancel this request.');
             }
@@ -154,7 +166,7 @@ class LeaveRequestController extends Controller
         $data = $request->validate([
             'leave_type' => 'required|in:medical,normal',
             'leave_kind' => 'required|in:full_day,early',
-            'start_date' => 'required|date|after_or_equal:today',
+            'start_date' => 'required|date',
             'end_date'   => 'nullable|required_if:leave_kind,full_day|date|after_or_equal:start_date',
             'leave_time' => 'nullable|required_if:leave_kind,early|date_format:H:i',
             'note'       => 'nullable|string|max:255',
@@ -165,24 +177,73 @@ class LeaveRequestController extends Controller
         } else {
             $data['leave_time'] = null;
         }
+
+        $timezone = $request->user()->department?->timezone ?? config('app.timezone');
+        abort_if(
+            Carbon::parse($data['start_date'])->toDateString() < Carbon::now($timezone)->toDateString(),
+            422,
+            'Leave must start today or later in your department timezone.'
+        );
+
+        if (Carbon::parse($data['start_date'])->year !== Carbon::parse($data['end_date'])->year) {
+            abort(422, 'A leave request cannot cross calendar years. Submit separate requests for each year.');
+        }
+
         return $data;
     }
 
     private function calcAmount(User $user, array $d): float
     {
-        if ($d['leave_kind'] === 'early') return 0.5;
+        if ($d['leave_kind'] === 'early') {
+            $timezone = $user->department?->timezone ?? config('app.timezone');
+            $workingDays = array_map('strtolower', (array) ($user->department?->working_days ?? []));
+            $date = Carbon::parse($d['start_date'], $timezone);
+            abort_unless(
+                in_array(strtolower($date->format('D')), $workingDays, true)
+                    && !Holiday::isActiveOn($date->toDateString()),
+                422,
+                'Early leave must be requested on a scheduled working day.'
+            );
+            $shiftStart = Carbon::parse($d['start_date'] . ' ' . $user->department?->work_start_time, $timezone);
+            $shiftEnd = $shiftStart->copy()->addHours(8);
+            $leaveAt = Carbon::parse($d['start_date'] . ' ' . $d['leave_time'], $timezone);
+            abort_unless(
+                $leaveAt->greaterThan($shiftStart) && $leaveAt->lessThan($shiftEnd),
+                422,
+                'Early leave time must fall within your scheduled eight-hour workday.'
+            );
+            $remainingSeconds = max(0, min(
+                8 * 60 * 60,
+                $shiftEnd->getTimestamp() - $leaveAt->getTimestamp()
+            ));
+
+            return round($remainingSeconds / (8 * 60 * 60), 2);
+        }
 
         $workDays = $user->department?->working_days ?? ['mon', 'tue', 'wed', 'thu', 'fri'];
         $count = 0;
         foreach (CarbonPeriod::create($d['start_date'], $d['end_date']) as $day) {
-            if (in_array(strtolower($day->format('D')), $workDays)) $count++;
+            if (in_array(strtolower($day->format('D')), $workDays)
+                && !Holiday::isActiveOn($day->toDateString())) {
+                $count++;
+            }
         }
         return $count;
     }
 
-    private function remaining(User $u, string $type): float
+    private function remaining(User $u, string $type, int $year, ?string $ignoreRequestId = null): float
     {
-        return $u->{$type . '_allowance'} - $u->{$type . '_used'};
+        // The request being approved can be excluded so its own pending amount
+        // does not count against itself. Request rows are the source of truth,
+        // which also makes balances roll over naturally each calendar year.
+        $committed = LeaveRequest::where('user_id', $u->id)
+            ->where('leave_type', $type)
+            ->whereYear('start_date', $year)
+            ->whereIn('status', ['pending', 'approved'])
+            ->when($ignoreRequestId, fn ($q) => $q->where('id', '!=', $ignoreRequestId))
+            ->sum('amount');
+
+        return (float) $u->{$type . '_allowance'} - (float) $committed;
     }
 
     private function assertValid(User $user, array $d, ?string $ignoreId = null): void
@@ -197,7 +258,12 @@ class LeaveRequestController extends Controller
             ->exists();
         abort_if($overlap, 422, 'You already have a request in these dates.');
 
-        abort_if($this->remaining($user, $d['leave_type']) < $d['amount'],
+        abort_if($this->remaining(
+            $user,
+            $d['leave_type'],
+            Carbon::parse($d['start_date'])->year,
+            $ignoreId
+        ) < $d['amount'],
             422, 'Not enough balance.');
     }
     

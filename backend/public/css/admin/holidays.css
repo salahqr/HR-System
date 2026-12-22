@@ -1,0 +1,37 @@
+[data-holidays-page] .table-tools {
+  padding: 18px;
+}
+
+[data-holidays-page] .toolbar-row {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+}
+
+[data-holidays-page] .toolbar-row .field {
+  width: min(280px, 100%);
+}
+
+[data-holidays-page] .holiday-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+[data-holidays-page] .page-heading {
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  [data-holidays-page] .page-heading {
+    align-items: stretch;
+  }
+
+  [data-holidays-page] .page-heading > .button {
+    width: 100%;
+  }
+
+  [data-holidays-page] .toolbar-row .field {
+    width: 100%;
+  }
+}
